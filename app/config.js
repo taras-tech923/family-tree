@@ -3,5 +3,5 @@
    Never put the secret / service_role key in this file. */
 window.FAMTREE_CONFIG = {
   url: 'https://pntuzuyfwefvtxugbjyp.supabase.co',
-  key: ''
+  key: 'sb_publishable_cbXKY57GbcKo8-KDeyjgVQ_q93OY21M'
 };
