@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Родинне дерево</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0f1e">
+<meta name="description" content="Історія нашої родини">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Родина">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Onest:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* idea: family as a night constellation. People are stars, links are threads of light. Stage fills the screen, panel sits below. */
+:root{--bg:#0b0f1e;--panel:#121833;--line:#27305a;--ink:#eae6d8;--mute:#8f97b5;--thread:#f2b866;--star:#fff1cf;--display:'Cormorant Garamond',Georgia,serif;--body:'Onest',system-ui,sans-serif;color-scheme:dark}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.45 var(--body);display:flex;flex-direction:column}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--thread);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+<style>
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;flex-wrap:wrap}
+h1{margin:0;font:600 30px/1 var(--display);letter-spacing:.02em}
+.tag{color:var(--mute);font-size:13px;margin-top:4px}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.ghost[hidden]{display:none}
+.ghost{background:none;border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer;color:var(--mute)}
+.ghost:hover{color:var(--ink);border-color:var(--mute)}
+</style>
+<div><h1>Родинне дерево</h1><div class="tag" id="tag"></div></div>
+<div class="tools">
+<button class="ghost" id="bSnd" type="button" aria-pressed="true">Звук</button>
+<button class="ghost" id="bBak" type="button" hidden>Зберегти копію</button>
+<button class="ghost" id="bRes" type="button" hidden>Відновити</button>
+<button class="ghost" id="bOut" type="button" hidden>Вийти</button>
+<input type="file" id="rf" accept="application/json,.json" hidden>
+</div>
+</header>
+
+<div id="wrap">
+<main id="stage">
+<style>
+#stage{flex:1;min-height:0;position:relative;background:
+radial-gradient(1px 1px at 8% 18%,#fff9,transparent),radial-gradient(1px 1px at 22% 70%,#fff6,transparent),
+radial-gradient(1.5px 1.5px at 41% 12%,#fff8,transparent),radial-gradient(1px 1px at 63% 80%,#fff6,transparent),
+radial-gradient(1.5px 1.5px at 78% 26%,#fff9,transparent),radial-gradient(1px 1px at 92% 64%,#fff7,transparent),
+radial-gradient(900px 520px at 50% 0%,#18214d 0%,transparent 70%)}
+#svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.e{fill:none;stroke:var(--thread);stroke-width:2;stroke-linecap:round;opacity:.85;filter:drop-shadow(0 0 4px rgba(242,184,102,.6))}
+.n{cursor:pointer}
+.n circle{fill:#161d42;stroke:var(--thread);stroke-width:2;filter:drop-shadow(0 0 8px rgba(242,184,102,.45))}
+.n.sel circle{fill:#2b3070;stroke:var(--star);stroke-width:3.5}
+.ini{fill:var(--star);font:600 24px var(--display);text-anchor:middle;pointer-events:none}
+.nm{fill:var(--ink);font:500 14px var(--body);text-anchor:middle;pointer-events:none}
+.sil{fill:#8f97b5}.n.sel .sil{fill:#eae6d8}.rl{fill:var(--thread);font:500 12px var(--body);text-anchor:middle;pointer-events:none}
+.add select{font-size:16px;background:#0d1230;border:1px solid var(--line);border-radius:10px;padding:9px 8px;color:inherit}
+.hint{fill:var(--mute);font:500 20px var(--display);text-anchor:middle}
+</style>
+<svg id="svg" role="img" aria-label="Родинне дерево"></svg>
+</main>
+
+<section id="panel">
+<style>
+#wrap{flex:1;min-height:0;display:flex;flex-direction:column}
+#stage{min-width:0}
+#panel{background:var(--panel);border-top:1px solid var(--line);padding:14px 20px 18px;max-height:46vh;overflow:auto;flex:none}
+.top{display:flex;gap:14px;align-items:center}
+.av{width:64px;height:64px;flex:none}
+.sub{color:var(--mute);font-size:13px}
+@media (min-width:800px){#wrap{flex-direction:row}#panel{width:340px;max-height:none;border-top:0;border-left:1px solid var(--line)}.top{flex-direction:column;text-align:center}.av{width:160px;height:160px}}
+#pbody{display:grid;gap:10px}
+.who{font:600 26px/1.1 var(--display)}
+.rel{color:var(--mute);font-size:14px;display:flex;flex-wrap:wrap;gap:4px 18px}
+.rel b{color:var(--ink);font-weight:500}
+.add{display:flex;flex-wrap:wrap;gap:8px}
+.add input{font-size:16px;flex:1 1 180px;min-width:0;background:#0d1230;border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.add button{background:var(--thread);color:#1b1405;border:0;border-radius:10px;padding:11px 14px;font-weight:600;cursor:pointer}
+.add button.sec{background:none;color:var(--ink);border:1px solid var(--line)}
+.msg{min-height:1.2em;color:var(--thread);font-size:13px}
+</style>
+<div id="pbody"></div>
+</section>
+</div>
+
+<style>
+#card{position:fixed;left:16px;top:84px;width:min(300px,calc(100% - 32px));max-height:calc(100% - 100px);z-index:5;
+visibility:hidden;opacity:0;transform:translateX(-40px) scale(.94);transform-origin:left top;
+transition:transform .38s cubic-bezier(.2,1.2,.4,1),opacity .25s,visibility 0s .38s}
+#card.on{visibility:visible;opacity:1;transform:none;transition:transform .38s cubic-bezier(.2,1.2,.4,1),opacity .25s,visibility 0s}
+.cd{background:var(--panel);border:1px solid var(--line);border-radius:16px;max-height:calc(100vh - 100px);overflow:auto;display:grid;gap:12px;padding:12px;box-shadow:0 18px 50px #000a}
+.ph{aspect-ratio:1;width:100%;border-radius:12px;background:#161d42;border:1px solid var(--line);overflow:hidden;cursor:pointer}
+.ph img,.ph svg{width:100%;height:100%;display:block;object-fit:cover}
+.cf{display:grid;gap:10px;align-content:start}
+.cf .who{font-size:22px}
+.cf label{display:grid;gap:4px;color:var(--mute);font-size:13px}
+.cf input,.cf textarea{font-size:16px;background:#0d1230;border:1px solid var(--line);border-radius:10px;padding:8px 10px;resize:vertical;min-width:0}
+.cf .add button{padding:8px 12px}
+@media (max-width:699px){
+#card{left:8px;right:8px;top:auto;bottom:8px;width:auto;transform:translateY(60px) scale(.96);transform-origin:bottom center}
+#card.on{transform:none}
+.cd{grid-template-columns:104px 1fr;max-height:68vh;align-items:start}
+.cf .who{font-size:20px}
+}
+</style>
+<div id="card"></div>
+<style>
+#splash{position:fixed;inset:0;z-index:20;display:grid;place-items:center;text-align:center;background:radial-gradient(900px 520px at 50% 30%,#1a2358,#0b0f1e 70%);transition:opacity .9s;padding:24px}
+#splash.out{opacity:0;pointer-events:none}
+#splash h2{margin:8px 0 4px;font:600 44px/1 var(--display);letter-spacing:.02em}
+#splash p{margin:0;color:var(--mute)}
+.spx{width:min(320px,80vw);height:auto;display:block;margin:0 auto}
+.sl{fill:none;stroke:var(--thread);stroke-width:2;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;filter:drop-shadow(0 0 4px rgba(242,184,102,.7))}
+.sn{fill:#161d42;stroke:var(--thread);stroke-width:2;opacity:0;transform-box:fill-box;transform-origin:center}
+#splash.go .sl{animation:dr .9s ease forwards;animation-delay:var(--d)}
+#splash.go .sn{animation:pp .5s cubic-bezier(.2,1.6,.4,1) forwards;animation-delay:var(--d)}
+@keyframes dr{to{stroke-dashoffset:0}}
+@keyframes pp{from{opacity:0;transform:scale(0)}to{opacity:1;transform:scale(1)}}
+.sgo{margin-top:22px;background:var(--thread);color:#1b1405;border:0;border-radius:999px;padding:12px 26px;font-weight:600;cursor:pointer}
+.sgo2{display:block;margin:12px auto 0;background:none;border:0;color:var(--mute);cursor:pointer;text-decoration:underline}
+#splash.go .sgo,#splash.go .sgo2{display:none}
+</style>
+<div id="splash"><div>
+<svg class="spx" viewBox="0 0 300 200" aria-hidden="true">
+<path class="sl" pathLength="1" style="--d:.5s" d="M110,30 L190,30"/>
+<path class="sl" pathLength="1" style="--d:1.1s" d="M150,30 C150,70 70,60 70,110"/>
+<path class="sl" pathLength="1" style="--d:1.2s" d="M150,30 C150,70 150,70 150,110"/>
+<path class="sl" pathLength="1" style="--d:1.3s" d="M150,30 C150,70 230,60 230,110"/>
+<path class="sl" pathLength="1" style="--d:2s" d="M70,110 C70,150 110,140 110,175"/>
+<path class="sl" pathLength="1" style="--d:2.1s" d="M70,110 C70,150 30,140 30,175"/>
+<path class="sl" pathLength="1" style="--d:2.2s" d="M230,110 C230,150 190,140 190,175"/>
+<circle class="sn" style="--d:.2s" cx="110" cy="30" r="10"/><circle class="sn" style="--d:.3s" cx="190" cy="30" r="10"/>
+<circle class="sn" style="--d:1.5s" cx="70" cy="110" r="10"/><circle class="sn" style="--d:1.6s" cx="150" cy="110" r="10"/><circle class="sn" style="--d:1.7s" cx="230" cy="110" r="10"/>
+<circle class="sn" style="--d:2.5s" cx="110" cy="175" r="10"/><circle class="sn" style="--d:2.6s" cx="30" cy="175" r="10"/><circle class="sn" style="--d:2.7s" cx="190" cy="175" r="10"/>
+</svg>
+<h2>Родинне дерево</h2><p>Історія нашої родини</p>
+<button class="sgo" id="sgo" type="button">Торкнись, щоб почати</button>
+<button class="sgo2" id="sgo2" type="button">Без звуку</button>
+</div></div>
+<script src="vendor/supabase-2.120.0.js"></script>
+<script src="config.js"></script>
+<script src="data.js"></script>
+<script>
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(function(){});
+(function(){
+var $=function(s){return document.querySelector(s);};
+/* ---------- sound (all synthesized, no files) ---------- */
+var AC=null,snd=true,MG=null,padT=0;
+try{snd=localStorage.getItem('famtree-snd')!=='0';}catch(e){}
+function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC;}
+function tone(f,t0,d,type,g,att,dest){var a=ac();if(!a||!snd)return;var o=a.createOscillator(),v=a.createGain(),t=a.currentTime+t0,at=att||.02;
+  o.type=type||'sine';o.frequency.setValueAtTime(f,t);v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(g||.12,t+at);v.gain.exponentialRampToValueAtTime(.0001,t+d);
+  o.connect(v);v.connect(dest||a.destination);o.start(t);o.stop(t+d+.05);}
+var PENT=[261.63,293.66,329.63,392,440,523.25,587.33,659.25];
+function sfxAdd(gen){var i=((gen%4)+4)%4+1;tone(PENT[i],0,.7,'triangle',.13);tone(PENT[i]*1.5,.14,1,'sine',.07);}
+function sfxLine(){var a=ac();if(!a||!snd)return;var o=a.createOscillator(),v=a.createGain(),t=a.currentTime;
+  o.type='sine';o.frequency.setValueAtTime(380,t);o.frequency.exponentialRampToValueAtTime(980,t+.55);
+  v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(.05,t+.1);v.gain.exponentialRampToValueAtTime(.0001,t+.6);
+  o.connect(v);v.connect(a.destination);o.start(t);o.stop(t+.65);}
+var CH=[[220,261.63,329.63],[174.61,220,261.63],[196,261.63,329.63],[196,246.94,293.66]];
+function music(on){
+  clearInterval(padT);padT=0;
+  var a=ac();if(!a)return;
+  if(MG){var old=MG;old.gain.cancelScheduledValues(a.currentTime);old.gain.setValueAtTime(old.gain.value,a.currentTime);old.gain.linearRampToValueAtTime(0,a.currentTime+2);MG=null;}
+  if(!on||!snd)return;
+  MG=a.createGain();MG.gain.value=.9;MG.connect(a.destination);
+  var k=0,go=function(){var c=CH[k++%4],dest=MG;if(!dest)return;c.forEach(function(f,i){tone(f,i*.12,4.6,'sine',.05,1.2,dest);tone(f*2.003,i*.12,4.6,'sine',.018,1.4,dest);});};
+  go();padT=setInterval(go,4000);
+}
+function sampleSfx(){S.people.forEach(function(p,i){setTimeout(function(){sfxAdd(p.gen);},350+p.gen*450+i*110);});[500,1300,2100].forEach(function(t){setTimeout(sfxLine,t);});}
+var R=30,GX=120,GY=150,MOVE=700;
+var RM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+var KEY='famtree-proto-v1';
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+
+function sample(){return{next:8,demo:true,people:[{id:1,name:'Іван',g:'m',gen:0},{id:2,name:'Марія',g:'f',gen:0},{id:3,name:'Андрій',g:'m',gen:1},{id:4,name:'Олена',g:'f',gen:1},{id:5,name:'Софія',g:'f',gen:1},{id:6,name:'Максим',g:'m',gen:2},{id:7,name:'Дарина',g:'f',gen:2}],partners:[[1,2],[3,4]],pc:[[1,3],[2,3],[1,5],[2,5],[3,6],[4,6],[3,7],[4,7]]};}
+/* ---------- shared data: Supabase, with a local copy so the tree opens offline ---------- */
+var FD=window.FamData,CFG=window.FAMTREE_CONFIG||{},CACHE='famtree-cache-v1',BUCKET='photos';
+var sb=null,user=null,authReady=false,live=false,loaded=false,synced=null,chain=Promise.resolve(),tSync=0,status='',sentTo='',lastId=0,URLS={};
+try{if(window.supabase&&CFG.url&&CFG.key)sb=supabase.createClient(CFG.url,CFG.key);}catch(e){}
+function nid(){var id=FD.newId(Date.now(),Math.random());if(id<=lastId)id=lastId+1;return lastId=id;}
+/* the old prototype's data, if this browser has it (offered once, when the shared tree is empty) */
+function legacy(){try{var j=JSON.parse(localStorage.getItem(KEY)||'null');return j&&!j.demo&&Array.isArray(j.people)&&j.people.length?j:null;}catch(e){return null;}}
+function readCache(){try{var j=JSON.parse(localStorage.getItem(CACHE)||'null');return j&&j.S&&Array.isArray(j.S.people)?j:null;}catch(e){return null;}}
+function writeCache(){if(!live)return;try{localStorage.setItem(CACHE,JSON.stringify({S:S,synced:synced}));}catch(e){}}
+function save(){if(!live)return;writeCache();clearTimeout(tSync);tSync=setTimeout(sync,700);}
+function ck(r){if(r&&r.error)throw r.error;return r;}
+function setStatus(s){status=s;var t=$('#tag');if(t)t.textContent=tagText();}
+function tagText(){
+  if(!live)return 'Історія нашої родини';
+  if(!navigator.onLine||status==='off')return 'Офлайн · зміни збережуться пізніше';
+  return {saving:'Зберігаю…',ok:'Спільне дерево · збережено',err:'Не вдалося зберегти · спробую ще'}[status]||'Спільне дерево';
+}
+async function push(){
+  for(var i=0;i<S.people.length;i++){
+    var p=S.people[i],data=p.photo;
+    if(!FD.isLocalPhoto(data))continue;
+    var path=p.id+'-'+Date.now()+'.jpg',blob=await (await fetch(data)).blob();
+    ck(await sb.storage.from(BUCKET).upload(path,blob,{contentType:'image/jpeg',upsert:true}));
+    URLS[path]={u:data,t:Date.now()};
+    if(p.photo===data)p.photo=path;else sb.storage.from(BUCKET).remove([path]).catch(function(){});
+  }
+  var d=FD.diff(synced,S);if(FD.isEmpty(d))return;
+  setStatus('saving');
+  var snap=FD.clone(S),j;
+  if(d.upsert.length)ck(await sb.from('people').upsert(d.upsert));
+  /* update, not upsert: a person deleted on another phone stays deleted (0 rows changed) */
+  for(j=0;j<d.update.length;j++)ck(await sb.from('people').update(d.update[j].fields).eq('id',d.update[j].id));
+  for(j=0;j<d.delPartners.length;j++)ck(await sb.from('partners').delete().match(d.delPartners[j]));
+  for(j=0;j<d.delPc.length;j++)ck(await sb.from('parent_child').delete().match(d.delPc[j]));
+  if(d.addPartners.length)ck(await sb.from('partners').upsert(d.addPartners,{ignoreDuplicates:true}));
+  if(d.addPc.length)ck(await sb.from('parent_child').upsert(d.addPc,{ignoreDuplicates:true}));
+  if(d.del.length)ck(await sb.from('people').delete().in('id',d.del));
+  synced=snap;writeCache();
+  if(d.orphanPhotos.length)sb.storage.from(BUCKET).remove(d.orphanPhotos).catch(function(){});
+}
+/* pushes run one after another; resolves true when everything local is on the server */
+function sync(){
+  chain=chain.then(function(){
+    if(!user||!sb||!live)return false;
+    return push().then(function(){setStatus('ok');return true;},function(e){console.warn(e);setStatus(navigator.onLine?'err':'off');return false;});
+  });
+  return chain;
+}
+async function pull(){
+  var q=await Promise.all([sb.from('people').select('*'),sb.from('partners').select('*'),sb.from('parent_child').select('*')]);
+  q.forEach(ck);
+  if(!FD.isEmpty(FD.diff(synced,S)))return false; /* edited meanwhile: keep local, next sync sends it */
+  var next=FD.fromRows(q[0].data,q[1].data,q[2].data);
+  if(JSON.stringify(next)===JSON.stringify(S)){synced=FD.clone(next);return false;}
+  S=next;synced=FD.clone(S);writeCache();
+  if(selId&&!byId(selId))selId=null;
+  if(cardId&&!byId(cardId))closeCard();
+  return true;
+}
+function refresh(first){
+  if(!user||!sb)return Promise.resolve();
+  return sync().then(function(ok){
+    if(!ok)return;
+    return pull().then(function(changed){
+      var was=loaded;loaded=true; /* first answer from the server: the empty-tree buttons are safe now */
+      if(changed||first||!was){relayout();if(first)grow();renderPanel();}
+    },function(e){console.warn(e);setStatus(navigator.onLine?'err':'off');});
+  });
+}
+function goLive(){
+  if(!live){S={people:[],partners:[],pc:[]};synced=FD.clone(S);live=true;loaded=false;selId=null;cur={};curVB=null;closeCard();relayout();}
+  sentTo='';msgText='';bShow(true);renderPanel();refresh(true);
+}
+function bShow(on){['#bBak','#bRes','#bOut'].forEach(function(s){$(s).hidden=!on;});}
+function errText(e){
+  var m=String(e&&e.message||e||'');
+  if(e&&e.status===429||/rate|seconds/i.test(m))return 'Забагато спроб. Зачекай трохи й спробуй ще.';
+  if(/signups? not allowed|not found|otp_disabled/i.test(m))return 'Цієї пошти немає в списку родини.';
+  if(/expired|invalid/i.test(m))return 'Код не підійшов або застарів. Надішли лист ще раз.';
+  return 'Помилка: '+m;
+}
+async function photoUrl(path){
+  if(FD.isLocalPhoto(path))return path;
+  var c=URLS[path];if(c&&Date.now()-c.t<6*3600e3)return c.u;
+  var r=ck(await sb.storage.from(BUCKET).createSignedUrl(path,12*3600));
+  URLS[path]={u:r.data.signedUrl,t:Date.now()};return r.data.signedUrl;
+}
+function blobToData(b){return new Promise(function(ok,no){var r=new FileReader();r.onload=function(){ok(r.result);};r.onerror=no;r.readAsDataURL(b);});}
+
+var C=readCache(),S,fresh=false;
+if(C){S=C.S;synced=C.synced;live=true;loaded=true;}else{S=sample();fresh=true;}
+var selId=null,msgText='',born={};
+var from={},to={},cur={},vbFrom=null,vbTo=null,curVB=null,t0=0,until=0,raf=0;
+
+function byId(id){return S.people.find(function(p){return p.id===id;});}
+function parentsOf(id){return S.pc.filter(function(e){return e[1]===id;}).map(function(e){return e[0];});}
+function childrenOf(id){return S.pc.filter(function(e){return e[0]===id;}).map(function(e){return e[1];});}
+function partnersOf(id){return S.partners.filter(function(e){return e[0]===id||e[1]===id;}).map(function(e){return e[0]===id?e[1]:e[0];});}
+
+/* ---------- who is who relative to the selected person ---------- */
+function ups(id){var m={},q=[[id,0]];while(q.length){var x=q.shift();if(m[x[0]]!==undefined)continue;m[x[0]]=x[1];parentsOf(x[0]).forEach(function(p){q.push([p,x[1]+1]);});}return m;}
+var DESC=[0,['син','дочка'],['онук','онука'],['правнук','правнучка'],['праправнук','праправнучка']];
+var ANC=[0,['батько','мати'],['дід','баба'],['прадід','прабаба'],['прапрадід','прапрабаба']];
+function relLabel(sid,qid){
+  if(sid===qid)return 'це ти';
+  var g=byId(qid).g,pick=function(w){return Array.isArray(w)?(g==='m'?w[0]:g==='f'?w[1]:w[0]+'/'+w[1]):w;};
+  if(partnersOf(sid).indexOf(qid)>=0)return pick(['чоловік','дружина']);
+  var A=ups(sid),B=ups(qid),best=null;
+  Object.keys(A).forEach(function(k){if(B[k]!==undefined&&(!best||A[k]+B[k]<best[0]+best[1]))best=[A[k],B[k]];});
+  if(!best)return partnersOf(qid).some(function(x){return A[x]!==undefined||ups(x)[sid]!==undefined;})?'через шлюб':'';
+  var u=best[0],d=best[1];
+  if(u===0)return pick(DESC[d]||'нащадок');
+  if(d===0)return pick(ANC[u]||'предок');
+  if(u===1&&d===1)return pick(['брат','сестра']);
+  if(u===2&&d===1)return pick(['дядько','тітка']);
+  if(u===1&&d===2)return pick(['племінник','племінниця']);
+  if(u===2&&d===2)return pick(['двоюрідний брат','двоюрідна сестра']);
+  return 'родич';
+}
+
+/* ---------- layout: one row per generation, children under their parents ---------- */
+function layout(){
+  var pos={};
+  var gens=Array.from(new Set(S.people.map(function(p){return p.gen;}))).sort(function(a,b){return a-b;});
+  gens.forEach(function(g,ri){
+    var row=S.people.filter(function(p){return p.gen===g;}),seen=new Set(),units=[];
+    row.forEach(function(p){
+      if(seen.has(p.id))return;
+      var comp=[],st=[p.id];
+      while(st.length){
+        var x=st.pop();
+        if(seen.has(x))continue;
+        seen.add(x);comp.push(x);
+        partnersOf(x).forEach(function(y){var q=byId(y);if(q&&q.gen===g&&!seen.has(y))st.push(y);});
+      }
+      units.push(comp);
+    });
+    units.forEach(function(u){
+      var xs=[];
+      u.forEach(function(id){parentsOf(id).forEach(function(q){if(pos[q])xs.push(pos[q].x);});});
+      u.want=xs.length?xs.reduce(function(a,b){return a+b;})/xs.length:null;
+    });
+    units.sort(function(a,b){return (a.want===null?1e9:a.want)-(b.want===null?1e9:b.want);});
+    var cursor=null;
+    units.forEach(function(u){
+      var w=(u.length-1)*GX;
+      var left=u.want===null?(cursor===null?0:cursor):u.want-w/2;
+      if(cursor!==null)left=Math.max(left,cursor);
+      u.forEach(function(id,i){pos[id]={x:left+i*GX,y:ri*GY};});
+      cursor=left+w+GX*1.15;
+    });
+  });
+  var ids=Object.keys(pos);
+  if(!ids.length)return{pos:pos,bd:[0,0,0]};
+  var a=1e9,b=-1e9,m=0;
+  ids.forEach(function(id){a=Math.min(a,pos[id].x);b=Math.max(b,pos[id].x);m=Math.max(m,pos[id].y);});
+  return{pos:pos,bd:[a,b,m]};
+}
+/* viewBox keeps nodes readable on a phone (scale >= .65); bigger trees are dragged with a finger */
+var bd=[0,0,0],pan={x:0,y:0},sc=1;
+function vbFor(){
+  var st=$('#stage'),W=st.clientWidth||360,H=st.clientHeight||400;
+  var cw=bd[1]-bd[0]+160,ch=bd[2]+200;
+  sc=Math.max(.65,Math.min(1,W/cw,H/ch));
+  var vw=W/sc,vh=H/sc,mx=Math.max(0,(cw-vw)/2),my=Math.max(0,(ch-vh)/2);
+  pan.x=Math.max(-mx,Math.min(mx,pan.x));pan.y=Math.max(-my,Math.min(my,pan.y));
+  return[(bd[0]+bd[1])/2-vw/2+pan.x,bd[2]/2-vh/2+pan.y,vw,vh];
+}
+
+/* ---------- animation ---------- */
+function ease(k){return k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;}
+function pop(t,now){
+  if(t===undefined||RM)return 1;
+  var k=(now-t)/600;
+  if(k<=0)return 0;
+  if(k>=1)return 1;
+  var c1=1.70158,c3=c1+1;
+  return 1+c3*Math.pow(k-1,3)+c1*Math.pow(k-1,2);
+}
+function prog(t,now){
+  if(t===undefined||RM)return 1;
+  var k=(now-t-250)/800;
+  return k<=0?0:k>=1?1:1-Math.pow(1-k,3);
+}
+function kick(ms){
+  until=Math.max(until,performance.now()+ms);
+  if(!raf)raf=requestAnimationFrame(frame);
+}
+function relayout(){
+  var np=layout(),now=performance.now();
+  from={};
+  Object.keys(np.pos).forEach(function(id){from[id]=cur[id]?{x:cur[id].x,y:cur[id].y}:{x:np.pos[id].x,y:np.pos[id].y};});
+  to=np.pos;
+  bd=np.bd;vbTo=vbFor();vbFrom=curVB||vbTo;
+  t0=RM?now-MOVE:now;
+  kick(MOVE+1200);
+}
+function frame(now){
+  var k=Math.min(1,(now-t0)/MOVE),e=ease(k);
+  cur={};
+  Object.keys(to).forEach(function(id){var f=from[id]||to[id];cur[id]={x:f.x+(to[id].x-f.x)*e,y:f.y+(to[id].y-f.y)*e};});
+  curVB=vbFrom.map(function(v,i){return v+(vbTo[i]-v)*e;});
+  draw(now);
+  raf=now<until?requestAnimationFrame(frame):0;
+}
+function grow(){
+  var now=performance.now(),gens=Array.from(new Set(S.people.map(function(p){return p.gen;}))).sort(function(a,b){return a-b;}),last=now;
+  born={};
+  if(RM)return;
+  S.people.forEach(function(p,i){
+    var r=gens.indexOf(p.gen),t=now+r*450+i*70-(r===0?900:0);
+    born['n'+p.id]=t;born['c'+p.id]=t;last=Math.max(last,t);
+  });
+  S.partners.forEach(function(e){born['p'+e[0]+'-'+e[1]]=Math.max(born['n'+e[0]]||0,born['n'+e[1]]||0)+100;});
+  kick(last-now+2000);
+}
+
+/* ---------- drawing ---------- */
+function draw(now){
+  var svg=$('#svg'),h='<defs><clipPath id="cl"><circle r="'+R+'"/></clipPath></defs>';
+  if(!curVB)return;
+  svg.setAttribute('viewBox',curVB.join(' '));
+  if(!S.people.length){svg.innerHTML='<text class="hint" x="0" y="0">Тут виросте ваше дерево</text>';return;}
+  S.partners.forEach(function(e){
+    var A=cur[e[0]],B=cur[e[1]];if(!A||!B)return;
+    var pr=prog(born['p'+e[0]+'-'+e[1]],now);
+    h+='<path class="e" pathLength="1" stroke-dasharray="1" stroke-dashoffset="'+(1-pr)+'" d="M'+A.x+','+A.y+' L'+B.x+','+B.y+'"/>';
+  });
+  S.people.forEach(function(c){
+    var C=cur[c.id];if(!C)return;
+    var ps=parentsOf(c.id).filter(function(q){return cur[q];});
+    if(!ps.length)return;
+    var sx,sy;
+    if(ps.length>=2){sx=(cur[ps[0]].x+cur[ps[1]].x)/2;sy=(cur[ps[0]].y+cur[ps[1]].y)/2;}
+    else{sx=cur[ps[0]].x;sy=cur[ps[0]].y+R;}
+    var ey=C.y-R,dy=(ey-sy)*.55,pr=prog(born['c'+c.id],now);
+    h+='<path class="e" pathLength="1" stroke-dasharray="1" stroke-dashoffset="'+(1-pr)+'" d="M'+sx+','+sy+' C'+sx+','+(sy+dy)+' '+C.x+','+(ey-dy)+' '+C.x+','+ey+'"/>';
+  });
+  S.people.forEach(function(p){
+    var c=cur[p.id];if(!c)return;
+    var s=pop(born['n'+p.id],now);
+    h+='<g class="n'+(p.id===selId?' sel':'')+'" data-id="'+p.id+'" transform="translate('+c.x+','+c.y+') scale('+s+')"><circle r="'+R+'"/><text class="ini" y="8">'+esc(p.name.charAt(0).toUpperCase())+'</text><text class="nm" y="'+(R+22)+'">'+esc(p.name)+'</text>'+(selId?'<text class="rl" y="'+(R+38)+'">'+esc(relLabel(selId,p.id))+'</text>':'')+'</g>';
+  });
+  svg.innerHTML=h;
+}
+
+/* ---------- people ---------- */
+function fp(id){var ps=parentsOf(id);if(ps.length)return ps[0];addPerson('Невідомо','parent',id,'');return lastId;}
+function fc(id){var cs=childrenOf(id);if(cs.length)return cs[0];addPerson('Невідомо','child',id,'');return lastId;}
+function addPerson(name,rel,sid,g){
+  var m=/^anc(\d)$/.exec(rel);
+  if(m){var cur=sid;for(var k=1;k<+m[1];k++)cur=fp(cur);return addPerson(name,'parent',cur,g);}
+  if(rel==='grandchild')return addPerson(name,'child',fc(sid),g);
+  if(rel==='uncle'){var pr=fp(sid);fp(pr);return addPerson(name,'sibling',pr,g);}
+  if(rel==='sibling')fp(sid);
+  var sel=byId(sid);
+  if(rel==='parent'&&parentsOf(sel.id).length>=2)return 'У цієї людини вже є двоє батьків.';
+  var id=nid(),now=performance.now(),p={id:id,name:name,g:g||'',gen:sel.gen};
+  if(rel==='child'){
+    p.gen=sel.gen+1;S.people.push(p);S.pc.push([sel.id,id]);
+    var pt=partnersOf(sel.id);if(pt.length===1)S.pc.push([pt[0],id]);
+    born['c'+id]=now;
+  }else if(rel==='parent'){
+    var ps=parentsOf(sel.id);
+    p.gen=sel.gen-1;S.people.push(p);S.pc.push([id,sel.id]);
+    if(ps.length===1){S.partners.push([ps[0],id]);born['p'+ps[0]+'-'+id]=now;}
+    born['c'+sel.id]=now;
+  }else if(rel==='partner'){
+    S.people.push(p);S.partners.push([sel.id,id]);born['p'+sel.id+'-'+id]=now;
+    childrenOf(sel.id).forEach(function(c){if(parentsOf(c).length===1){S.pc.push([id,c]);born['c'+c]=now;}});
+  }else if(rel==='sibling'){
+    var pp=parentsOf(sel.id);
+    
+    S.people.push(p);pp.forEach(function(q){S.pc.push([q,id]);});born['c'+id]=now;
+  }
+  born['n'+id]=now;
+  S.demo=false;
+  return '';
+}
+function canDelete(id){return childrenOf(id).length===0;}
+function removePerson(id){
+  S.people=S.people.filter(function(p){return p.id!==id;});
+  S.partners=S.partners.filter(function(e){return e[0]!==id&&e[1]!==id;});
+  S.pc=S.pc.filter(function(e){return e[0]!==id&&e[1]!==id;});
+  if(selId===id)selId=null;
+  S.demo=false;
+}
+
+/* ---------- person card (photo, years, description) ---------- */
+var SIL='<svg viewBox="-32 -32 64 64" width="100%" height="100%"><defs><clipPath id="cl3"><circle r="30"/></clipPath></defs><rect x="-32" y="-32" width="64" height="64" fill="#161d42"/><g clip-path="url(#cl3)"><circle class="sil" cx="0" cy="-8" r="10"/><ellipse class="sil" cx="0" cy="26" rx="21" ry="17"/></g></svg>',cardId=null,openedAt=0;
+function renderCard(){
+  var p=byId(cardId);if(!p)return;
+  var known=p.photo&&(FD.isLocalPhoto(p.photo)?p.photo:URLS[p.photo]&&URLS[p.photo].u);
+  if(p.photo&&!known&&sb)photoUrl(p.photo).then(function(u){var im=$('#ph img');if(im&&cardId===p.id)im.src=u;}).catch(function(){});
+  $('#card').innerHTML='<div class="cd" role="dialog" aria-label="'+esc(p.name)+'"><div><div class="ph" id="ph" title="Змінити фото">'+(p.photo?'<img alt="Фото: '+esc(p.name)+'"'+(known?' src="'+esc(known)+'"':'')+'>':SIL)+'</div></div>'+
+    '<div class="cf"><div class="who">'+esc(p.name)+'</div>'+
+    '<label>Роки життя<input id="cy" value="'+esc(p.years||'')+'" placeholder="напр. 1938 – 2011"></label>'+
+    '<label>Опис<textarea id="cb" rows="6" placeholder="Де жив, ким був, що про нього пам\'ятаєш…">'+esc(p.bio||'')+'</textarea></label>'+
+    '<div class="add"><button type="button" data-c="photo">'+(p.photo?'Змінити фото':'Додати фото')+'</button>'+(p.photo?'<button type="button" class="sec" data-c="nophoto">Прибрати фото</button>':'')+'<button type="button" class="sec" data-c="close">Закрити</button></div>'+
+    '<input type="file" id="fl" accept="image/*" hidden></div></div>';
+}
+function openCard(id){cardId=id;openedAt=performance.now();renderCard();$('#card').classList.add('on');}
+function closeCard(){cardId=null;$('#card').classList.remove('on');}
+function onPhoto(f){
+  var r=new FileReader();
+  r.onload=function(){var im=new Image();im.onload=function(){
+    var c=document.createElement('canvas'),n=480,m=Math.min(im.width,im.height);
+    c.width=c.height=n;c.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,n,n);
+    var p=byId(cardId);if(!p)return;p.photo=c.toDataURL('image/jpeg',.8);save();renderCard();
+  };im.src=r.result;};
+  r.readAsDataURL(f);
+}
+$('#card').addEventListener('click',function(e){
+  if(performance.now()-openedAt<500)return;
+  var b=e.target.closest('[data-c]'),c=b&&b.getAttribute('data-c');
+  if(c==='close')return closeCard();
+  if(c==='nophoto'){byId(cardId).photo='';save();renderCard();}
+  if(c==='photo'||e.target.closest('#ph'))$('#fl').click();
+});
+$('#card').addEventListener('input',function(e){
+  var p=byId(cardId);if(!p)return;
+  if(e.target.id==='cy')p.years=e.target.value;
+  if(e.target.id==='cb')p.bio=e.target.value;
+  save();
+});
+$('#card').addEventListener('change',function(e){if(e.target.id==='fl'&&e.target.files[0])onPhoto(e.target.files[0]);});
+window.addEventListener('keydown',function(e){if(e.key==='Escape')closeCard();});
+
+/* ---------- panel ---------- */
+function names(a){return a.length?a.map(function(id){return esc(byId(id).name);}).join(', '):'—';}
+function renderPanel(){
+  var el=$('#pbody'),m='<div class="msg" id="msg">'+esc(msgText)+'</div>';
+  $('#tag').textContent=tagText();
+  if(!sb){el.innerHTML='<div class="who">Ще не налаштовано</div><div class="rel">Впиши публічний ключ Supabase у файл config.js.</div>';return;}
+  if(!user&&authReady){
+    el.innerHTML='<div class="who">Вхід для родини</div><div class="rel">Впиши свою пошту: надішлемо лист із посиланням і кодом для входу.</div>'+
+      '<div class="add"><input id="em" type="email" autocomplete="email" placeholder="Пошта" aria-label="Пошта" value="'+esc(sentTo)+'"><button type="button" data-act="otp">'+(sentTo?'Надіслати ще раз':'Надіслати лист')+'</button></div>'+
+      (sentTo?'<div class="add"><input id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="Код з листа" aria-label="Код з листа"><button type="button" data-act="verify">Увійти</button></div>':'')+m;
+    return;
+  }
+  if(!user)return;
+  if(!S.people.length){
+    if(!loaded){el.innerHTML='<div class="who">Завантажую дерево…</div>'+m;return;}
+    var L=legacy();
+    el.innerHTML='<div class="who">Почнімо з першої людини</div><div class="add"><input id="nm" placeholder="Ім\'я" aria-label="Ім\'я"><select id="gd" aria-label="Стать"><option value="">Стать?</option><option value="m">Чоловік</option><option value="f">Жінка</option></select><button type="button" data-act="first">Додати</button></div>'+
+      (L?'<div class="add"><button type="button" class="sec" data-act="migrate">Перенести дерево з цього браузера ('+L.people.length+')</button></div>':'')+m;
+    return;
+  }
+  var p=byId(selId);
+  if(!p){
+    el.innerHTML='<div class="who">Обери людину на дереві</div><div class="rel">Натисни на людину: під кожним ім\'ям з\'явиться, ким вона тобі доводиться.</div>'+m;
+    return;
+  }
+  var sib=Array.from(new Set(parentsOf(p.id).reduce(function(a,q){return a.concat(childrenOf(q));},[]))).filter(function(x){return x!==p.id;});
+  var OPT='<option value="child">Дитина</option><option value="grandchild">Онук / онука</option><option value="partner">Партнер</option><option value="parent">Батько / мати</option><option value="anc2">Дід / баба</option><option value="anc3">Прадід / прабаба</option><option value="anc4">Прапрадід / прапрабаба</option><option value="sibling">Брат / сестра</option><option value="uncle">Дядько / тітка</option>';
+  el.innerHTML='<div class="top">'+'<svg class="av" viewBox="-32 -32 64 64" role="img" aria-label="Місце для фото"><defs><clipPath id="cl2"><circle r="30"/></clipPath></defs><circle r="30" fill="#161d42" stroke="#f2b866" stroke-width="1.5"/><g clip-path="url(#cl2)"><circle class="sil" cx="0" cy="-8" r="10"/><ellipse class="sil" cx="0" cy="26" rx="21" ry="17"/></g></svg>'+'<div><div class="who">'+esc(p.name)+'</div><div class="sub">'+(p.g==='m'?'чоловік':p.g==='f'?'жінка':'стать не вказано')+'</div></div></div>'+
+    '<div class="rel"><span>Батьки: <b>'+names(parentsOf(p.id))+'</b></span><span>Партнер: <b>'+names(partnersOf(p.id))+'</b></span><span>Діти: <b>'+names(childrenOf(p.id))+'</b></span><span>Брати й сестри: <b>'+names(sib)+'</b></span></div>'+
+    '<div class="add"><input id="nm" placeholder="Ім\'я" aria-label="Ім\'я"><select id="gd" aria-label="Стать"><option value="">Стать?</option><option value="m">Чоловік</option><option value="f">Жінка</option></select><select id="rl" aria-label="Ким він доводиться">'+OPT+'</select>'+
+    '<button type="button" data-act="add">Додати родича</button><button type="button" class="sec" data-act="ren">Змінити ім\'я</button>'+
+    (canDelete(p.id)?'<button type="button" class="sec" data-act="del">Видалити</button>':'')+'</div>'+m;
+}
+function say(t){msgText=t;var m=$('#msg');if(m)m.textContent=t;}
+
+var drag=null;
+window.addEventListener('pointermove',function(e){
+  if(!drag)return;
+  pan.x-=(e.clientX-drag.x)/sc;pan.y-=(e.clientY-drag.y)/sc;drag={x:e.clientX,y:e.clientY};
+  curVB=vbFrom=vbTo=vbFor();draw(performance.now());
+});
+window.addEventListener('pointerup',function(){drag=null;});
+if(window.ResizeObserver)new ResizeObserver(function(){relayout();}).observe($('#stage'));
+$('#svg').addEventListener('pointerdown',function(e){
+  var g=e.target.closest&&e.target.closest('.n');
+  if(!g){drag={x:e.clientX,y:e.clientY};return;}
+  selId=+g.getAttribute('data-id');msgText='';
+  renderPanel();draw(performance.now());openCard(selId);
+});
+$('#pbody').addEventListener('click',function(e){
+  if(e.target.closest('.av')&&selId)return openCard(selId);
+  var b=e.target.closest('button');if(!b)return;
+  var inp=$('#nm'),name=inp?inp.value.trim():'',gd=$('#gd'),gv=gd?gd.value:'',act=b.getAttribute('data-act');
+  if(act==='otp'){
+    var em=$('#em').value.trim();if(!em)return say('Впиши пошту.');
+    b.disabled=true;say('Надсилаю…');
+    sb.auth.signInWithOtp({email:em,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}}).then(function(r){
+      if(r.error){b.disabled=false;return say(errText(r.error));}
+      sentTo=em;msgText='Лист надіслано на '+em+'. Відкрий посилання з листа або впиши код.';renderPanel();
+    });
+    return;
+  }
+  if(act==='verify'){
+    var code=$('#code').value.replace(/\s/g,'');if(!code)return say('Впиши код з листа.');
+    b.disabled=true;say('Перевіряю…');
+    sb.auth.verifyOtp({email:sentTo,token:code,type:'email'}).then(function(r){if(r.error){b.disabled=false;say(errText(r.error));}});
+    return;
+  }
+  if(act==='migrate'){
+    try{replaceAll(FD.parseBackup(JSON.stringify(legacy())));msgText='Дерево перенесено.';renderPanel();}catch(err){say(err.message);}
+    return;
+  }
+  if(act==='first'){
+    if(!name)return say('Впиши ім\'я.');
+    var id=nid(),now=performance.now();
+    S.people.push({id:id,name:name,g:gv,gen:0});sfxAdd(0);born['n'+id]=now;S.demo=false;selId=id;msgText='';
+    relayout();renderPanel();save();return;
+  }
+  if(b.getAttribute('data-act')==='del'){
+    var p=byId(selId);if(!p||!canDelete(p.id))return;
+    removePerson(p.id);msgText='';relayout();renderPanel();save();return;
+  }
+  if(b.getAttribute('data-act')==='ren'){var q=byId(selId);if(!q)return;if(!name)return say('Впиши нове ім\'я.');q.name=name;if(gv)q.g=gv;msgText='Збережено';renderPanel();draw(performance.now());save();return;}
+  var rel=b.getAttribute('data-act')==='add'?$('#rl').value:'';
+  if(rel){
+    if(!name)return say('Спершу впиши ім\'я нової людини.');
+    var r=addPerson(name,rel,selId,gv);
+    if(r)return say(r);
+    msgText='Додано: '+name;sfxAdd(S.people[S.people.length-1].gen);setTimeout(sfxLine,200);relayout();renderPanel();save();
+  }
+});
+
+/* ---------- backup / restore / sign out ---------- */
+function replaceAll(data){
+  S=data;selId=null;msgText='';cur={};curVB=null;closeCard();
+  relayout();grow();renderPanel();save();
+}
+/* downloads the whole tree (photos embedded); resolves to the number of photos it could not include, or -1 on failure */
+async function backup(){
+  var b=$('#bBak'),res=-1;b.disabled=true;b.textContent='Готую копію…';
+  try{
+    var out=FD.clone(S),miss=0;
+    for(var i=0;i<out.people.length;i++){
+      var p=out.people[i];
+      if(!p.photo||FD.isLocalPhoto(p.photo))continue;
+      try{p.photo=await blobToData(await (await fetch(await photoUrl(p.photo))).blob());}catch(e){miss++;}
+    }
+    var a=document.createElement('a'),day=new Date().toISOString().slice(0,10);
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(FD.toBackup(out,new Date()))],{type:'application/json'}));
+    a.download='rodynne-derevo-'+day+'.json';document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(a.href);},10000);
+    say(miss?'Копію збережено, але без '+miss+' фото (немає зв\'язку?).':'Копію збережено у файл '+a.download);
+    res=miss;
+  }catch(e){say('Не вдалося зробити копію: '+e.message);}
+  b.disabled=false;b.textContent='Зберегти копію';
+  return res;
+}
+$('#bBak').addEventListener('click',function(){backup();});
+$('#bRes').addEventListener('click',function(){$('#rf').value='';$('#rf').click();});
+$('#rf').addEventListener('change',function(){
+  var f=this.files[0];if(!f)return;
+  f.text().then(async function(t){
+    var data;try{data=FD.parseBackup(t);}catch(e){return say(e.message);}
+    if(!confirm('Замінити все спільне дерево даними з файлу «'+f.name+'» ('+data.people.length+' людей)?\nПоточні дані буде замінено для всіх. Спершу збережу копію теперішнього дерева.'))return;
+    /* a wrong file would delete newer people and photos for good: save what is there now first */
+    if(S.people.length){
+      var miss=await backup();
+      if(miss<0)return say('Не вдалося зберегти копію теперішнього дерева, тому відновлення скасовано.');
+      if(miss>0&&!confirm('У копії теперішнього дерева бракує '+miss+' фото. Все одно відновити з файлу?'))return;
+    }
+    replaceAll(data);say('Відновлено з файлу. Копію попереднього дерева збережено.');
+  });
+});
+$('#bOut').addEventListener('click',function(){
+  if(!FD.isEmpty(FD.diff(synced,S))&&!confirm('Є зміни, які ще не збереглися на сервері. Все одно вийти?'))return;
+  sb.auth.signOut().catch(function(){}).then(function(){
+    try{localStorage.removeItem(CACHE);}catch(e){}
+    live=false;synced=null;sentTo='';S=sample();selId=3;msgText='';cur={};curVB=null;closeCard();bShow(false);
+    relayout();grow();renderPanel();
+  });
+});
+if(sb){
+  sb.auth.onAuthStateChange(function(ev,session){
+    var u=session&&session.user||null,was=user&&user.id;
+    user=u;authReady=true;
+    /* supabase-js asks not to call it back from inside this handler */
+    setTimeout(function(){if(u&&was!==u.id)goLive();else{if(!u)bShow(false);renderPanel();}},0);
+  });
+  window.addEventListener('online',function(){refresh();});
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')refresh();});
+}
+
+if(fresh)selId=3;
+relayout();
+renderPanel();
+var bS=$('#bSnd');
+function sndLabel(){bS.textContent=snd?'Звук: так':'Звук: ні';bS.setAttribute('aria-pressed',snd);}
+sndLabel();
+bS.addEventListener('click',function(){snd=!snd;try{localStorage.setItem('famtree-snd',snd?'1':'0');}catch(e){}sndLabel();if(!snd)music(false);else sfxAdd(1);});
+var sp=$('#splash'),entered=0;
+function enterApp(){
+  if(entered)return;entered=1;
+  sp.classList.add('out');music(false);
+  setTimeout(function(){sp.style.display='none';},950);
+  grow();if(fresh)sampleSfx();
+}
+function startSplash(sound){
+  if(sp.classList.contains('go'))return;
+  if(sound){snd=true;ac();music(true);}else{snd=false;}
+  sndLabel();sp.classList.add('go');setTimeout(enterApp,3900);
+}
+$('#sgo').addEventListener('click',function(e){e.stopPropagation();startSplash(true);});
+$('#sgo2').addEventListener('click',function(e){e.stopPropagation();startSplash(false);});
+sp.addEventListener('click',function(){if(sp.classList.contains('go'))enterApp();});
+})();
+</script>
+</body>
+</html>

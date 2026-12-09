@@ -1,0 +1,24 @@
+# Supabase free projects pause after 7 days without activity. This pings the database every 3 days.
+# It reads the URL and the publishable key from app/config.js (both are public), so no secrets are needed.
+name: keepalive
+on:
+  schedule:
+    - cron: '17 6 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ping Supabase
+        run: |
+          URL=$(sed -n "s/.*url: *'\([^']*\)'.*/\1/p" app/config.js)
+          KEY=$(sed -n "s/.*key: *'\([^']*\)'.*/\1/p" app/config.js)
+          test -n "$KEY" || { echo "Publishable key is empty in app/config.js"; exit 1; }
+          curl -fsS -X POST "$URL/rest/v1/rpc/keepalive" \
+            -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}'
+          echo

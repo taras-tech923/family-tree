@@ -1,0 +1,4 @@
+*.json.bak
+rodynne-derevo-*.json
+.env
+.env.*

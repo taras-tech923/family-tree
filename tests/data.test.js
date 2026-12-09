@@ -1,0 +1,94 @@
+/* Runs in Node (`node tests/data.test.js`, used by CI) and in a browser (tests/test.html). */
+var FD = typeof module === 'object' && typeof require === 'function' ? require('../app/data.js') : window.FamData;
+var results = [];
+function test(name, fn) { try { fn(); results.push('ok   ' + name); } catch (e) { results.push('FAIL ' + name + ': ' + e.message); } }
+function eq(got, want, m) { if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error((m || '') + ' expected ' + JSON.stringify(want) + ' got ' + JSON.stringify(got)); }
+
+function tree() {
+  return {
+    people: [{ id: 1, name: 'Іван', g: 'm', gen: 0 }, { id: 2, name: 'Марія', g: 'f', gen: 0 }, { id: 3, name: 'Андрій', g: 'm', gen: 1, years: '1960 – ', bio: '', photo: '3-1.jpg' }],
+    partners: [[2, 1]],
+    pc: [[1, 3], [2, 3]]
+  };
+}
+
+test('rows round-trip keeps people, links and order', function () {
+  var S = tree(), r = FD.toRows(S);
+  eq(r.partners, [{ a: 1, b: 2 }], 'partner pair is stored low-high');
+  var back = FD.fromRows(r.people.slice().reverse(), r.partners, r.parent_child.slice().reverse());
+  eq(back.people.map(function (p) { return p.id; }), [1, 2, 3]);
+  eq(back.people[2].photo, '3-1.jpg');
+  eq(back.pc, [[1, 3], [2, 3]]);
+});
+
+test('no changes means empty diff', function () {
+  var a = FD.fromRows.apply(null, (function (r) { return [r.people, r.partners, r.parent_child]; })(FD.toRows(tree())));
+  eq(FD.isEmpty(FD.diff(a, FD.clone(a))), true);
+});
+
+test('first sync of a fresh tree inserts everything', function () {
+  var d = FD.diff(null, tree());
+  eq(d.upsert.length, 3); eq(d.addPartners.length, 1); eq(d.addPc.length, 2); eq(d.del, []);
+});
+
+test('edit, add child and delete are detected', function () {
+  var a = tree(), b = FD.clone(a);
+  b.people[0].bio = 'коваль';
+  b.people.push({ id: 4, name: 'Оля', g: 'f', gen: 2 }); b.pc.push([3, 4]);
+  var d = FD.diff(a, b);
+  eq(d.upsert.map(function (r) { return r.id; }), [4]);
+  eq(d.update, [{ id: 1, fields: { bio: 'коваль' } }]);
+  eq(d.addPc, [{ parent: 3, child: 4 }]);
+  var c = FD.clone(b);
+  c.people = c.people.filter(function (p) { return p.id !== 4; }); c.pc = c.pc.filter(function (e) { return e[1] !== 4; });
+  d = FD.diff(b, c);
+  eq(d.del, [4]); eq(d.delPc, [{ parent: 3, child: 4 }]); eq(d.upsert, []); eq(d.update, []);
+});
+
+test('two phones editing different fields of one person both keep their edit', function () {
+  /* server and both phones start the same; mom writes a bio, I (with a stale copy) fix the years */
+  var server = FD.toRows(tree()).people[2], myCopy = tree();
+  var momEdit = FD.clone(myCopy); momEdit.people[2].bio = 'Вчитель';
+  var mine = FD.clone(myCopy); mine.people[2].years = '1960 – 2020';
+  [FD.diff(myCopy, momEdit), FD.diff(myCopy, mine)].forEach(function (d) {
+    eq(d.upsert, [], 'existing person must not be sent whole');
+    d.update.forEach(function (u) { Object.keys(u.fields).forEach(function (k) { server[k] = u.fields[k]; }); });
+  });
+  eq(server.bio, 'Вчитель'); eq(server.years, '1960 – 2020');
+});
+
+test('replaced or removed photos become orphans, pending uploads do not', function () {
+  var a = tree(), b = FD.clone(a);
+  b.people[2].photo = 'data:image/jpeg;base64,xx';
+  eq(FD.diff(a, b).orphanPhotos, ['3-1.jpg']);
+  eq(FD.diff(b, a).orphanPhotos, []);
+});
+
+test('ids from two devices do not clash and stay safe integers', function () {
+  var x = FD.newId(1765300000000, 0.123), y = FD.newId(1765300000000, 0.124);
+  eq(x !== y, true); eq(Number.isSafeInteger(FD.newId(4102444800000, 0.999)), true);
+});
+
+test('backup round-trip and prototype import', function () {
+  var S = tree(), file = JSON.stringify(FD.toBackup(S, new Date(0)));
+  var back = FD.parseBackup(file);
+  eq(back.people.length, 3); eq(back.partners, [[2, 1]]); eq(back.pc, [[1, 3], [2, 3]]);
+  var proto = JSON.stringify({ next: 3, demo: false, people: [{ id: 1, name: 'A', g: 'x', gen: 0, photo: 'data:image/jpeg;base64,zz' }, { id: 2, name: 'B', gen: 1 }], partners: [[1, 1]], pc: [[1, 2], [1, 2], [1, 9]] });
+  var p = FD.parseBackup(proto);
+  eq(p.people[0].g, ''); eq(p.partners, []); eq(p.pc, [[1, 2]]);
+});
+
+test('bad backup files are rejected with a message', function () {
+  ['nope', '{}', JSON.stringify({ people: [{ id: 1 }, { id: 1 }], partners: [], pc: [] })].forEach(function (t) {
+    var threw = false; try { FD.parseBackup(t); } catch (e) { threw = !!e.message; }
+    eq(threw, true, t);
+  });
+});
+
+var failed = results.filter(function (r) { return r.indexOf('FAIL') === 0; }).length;
+if (typeof document !== 'undefined') {
+  document.getElementById('out').textContent = results.join('\n') + '\n\n' + (failed ? failed + ' failed' : 'all passed');
+} else {
+  console.log(results.join('\n'));
+  if (failed) { console.log(failed + ' failed'); process.exitCode = 1; } else console.log('all passed');
+}
