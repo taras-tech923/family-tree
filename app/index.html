@@ -86,7 +86,21 @@ radial-gradient(900px 520px at 50% 0%,#18214d 0%,transparent 70%)}
 .add button{background:var(--thread);color:#1b1405;border:0;border-radius:10px;padding:11px 14px;font-weight:600;cursor:pointer}
 .add button.sec{background:none;color:var(--ink);border:1px solid var(--line)}
 .msg{min-height:1.2em;color:var(--thread);font-size:13px}
+.ask{align-self:center;flex:1 1 100%;color:var(--ink)}
+.x{position:absolute;top:8px;right:8px;z-index:1;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--mute);font-size:24px;line-height:1;cursor:pointer;padding:0}
+.x:hover{color:var(--ink)}
+#bX{display:none}
+/* phone / narrow screen: the panel is a bottom sheet over the tree, at most ~45% high, slides up and down */
+@media (max-width:799px){
+#panel{position:fixed;left:0;right:0;bottom:0;z-index:4;box-sizing:border-box;max-height:45vh;max-height:45dvh;display:flex;flex-direction:column;overflow:hidden;padding-bottom:calc(18px + env(safe-area-inset-bottom));border-radius:16px 16px 0 0;box-shadow:0 -12px 40px #0008;
+  transform:translateY(105%);visibility:hidden;transition:transform .3s ease,visibility 0s .3s}
+#panel.open{transform:none;visibility:visible;transition:transform .3s ease,visibility 0s}
+#panel.can #bX{display:block}
+#pbody{overflow:auto;min-height:0}
+#panel.can #pbody{padding-right:44px}
+}
 </style>
+<button class="x" id="bX" type="button" aria-label="Закрити панель">×</button>
 <div id="pbody"></div>
 </section>
 </div>
@@ -96,7 +110,8 @@ radial-gradient(900px 520px at 50% 0%,#18214d 0%,transparent 70%)}
 visibility:hidden;opacity:0;transform:translateX(-40px) scale(.94);transform-origin:left top;
 transition:transform .38s cubic-bezier(.2,1.2,.4,1),opacity .25s,visibility 0s .38s}
 #card.on{visibility:visible;opacity:1;transform:none;transition:transform .38s cubic-bezier(.2,1.2,.4,1),opacity .25s,visibility 0s}
-.cd{background:var(--panel);border:1px solid var(--line);border-radius:16px;max-height:calc(100vh - 100px);overflow:auto;display:grid;gap:12px;padding:12px;box-shadow:0 18px 50px #000a}
+.cd{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:16px;max-height:calc(100vh - 100px);overflow:auto;display:grid;gap:12px;padding:12px;box-shadow:0 18px 50px #000a}
+.cd .who{padding-right:40px}
 .ph{aspect-ratio:1;width:100%;border-radius:12px;background:#161d42;border:1px solid var(--line);overflow:hidden;cursor:pointer}
 .ph img,.ph svg{width:100%;height:100%;display:block;object-fit:cover}
 .cf{display:grid;gap:10px;align-content:start}
@@ -105,9 +120,9 @@ transition:transform .38s cubic-bezier(.2,1.2,.4,1),opacity .25s,visibility 0s .
 .cf input,.cf textarea{font-size:16px;background:#0d1230;border:1px solid var(--line);border-radius:10px;padding:8px 10px;resize:vertical;min-width:0}
 .cf .add button{padding:8px 12px}
 @media (max-width:699px){
-#card{left:8px;right:8px;top:auto;bottom:8px;width:auto;transform:translateY(60px) scale(.96);transform-origin:bottom center}
-#card.on{transform:none}
-.cd{grid-template-columns:104px 1fr;max-height:68vh;align-items:start}
+#card{left:8px;right:8px;top:auto;bottom:8px;width:auto;transform:translateY(110%);transition:transform .3s ease,opacity .25s,visibility 0s .3s}
+#card.on{transform:none;transition:transform .3s ease,opacity .25s,visibility 0s}
+.cd{grid-template-columns:104px 1fr;max-height:45vh;max-height:45dvh;align-items:start}
 .cf .who{font-size:20px}
 }
 </style>
@@ -166,12 +181,14 @@ function sfxLine(){var a=ac();if(!a||!snd)return;var o=a.createOscillator(),v=a.
   v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(.05,t+.1);v.gain.exponentialRampToValueAtTime(.0001,t+.6);
   o.connect(v);v.connect(a.destination);o.start(t);o.stop(t+.65);}
 var CH=[[220,261.63,329.63],[174.61,220,261.63],[196,261.63,329.63],[196,246.94,293.66]];
-function music(on){
+/* calm looped pad; vol .9 on the splash, BG (quiet) inside the app so the add/line sounds stay on top */
+var BG=.3;
+function music(on,vol){
   clearInterval(padT);padT=0;
   var a=ac();if(!a)return;
   if(MG){var old=MG;old.gain.cancelScheduledValues(a.currentTime);old.gain.setValueAtTime(old.gain.value,a.currentTime);old.gain.linearRampToValueAtTime(0,a.currentTime+2);MG=null;}
   if(!on||!snd)return;
-  MG=a.createGain();MG.gain.value=.9;MG.connect(a.destination);
+  MG=a.createGain();MG.gain.value=vol||.9;MG.connect(a.destination);
   var k=0,go=function(){var c=CH[k++%4],dest=MG;if(!dest)return;c.forEach(function(f,i){tone(f,i*.12,4.6,'sine',.05,1.2,dest);tone(f*2.003,i*.12,4.6,'sine',.018,1.4,dest);});};
   go();padT=setInterval(go,4000);
 }
@@ -476,7 +493,7 @@ function renderCard(){
   var p=byId(cardId);if(!p)return;
   var known=p.photo&&(FD.isLocalPhoto(p.photo)?p.photo:URLS[p.photo]&&URLS[p.photo].u);
   if(p.photo&&!known&&sb)photoUrl(p.photo).then(function(u){var im=$('#ph img');if(im&&cardId===p.id)im.src=u;}).catch(function(){});
-  $('#card').innerHTML='<div class="cd" role="dialog" aria-label="'+esc(p.name)+'"><div><div class="ph" id="ph" title="Змінити фото">'+(p.photo?'<img alt="Фото: '+esc(p.name)+'"'+(known?' src="'+esc(known)+'"':'')+'>':SIL)+'</div></div>'+
+  $('#card').innerHTML='<div class="cd" role="dialog" aria-label="'+esc(p.name)+'"><button class="x" type="button" data-c="close" aria-label="Закрити картку">×</button><div><div class="ph" id="ph" title="Змінити фото">'+(p.photo?'<img alt="Фото: '+esc(p.name)+'"'+(known?' src="'+esc(known)+'"':'')+'>':SIL)+'</div></div>'+
     '<div class="cf"><div class="who">'+esc(p.name)+'</div>'+
     '<label>Роки життя<input id="cy" value="'+esc(p.years||'')+'" placeholder="напр. 1938 – 2011"></label>'+
     '<label>Опис<textarea id="cb" rows="6" placeholder="Де жив, ким був, що про нього пам\'ятаєш…">'+esc(p.bio||'')+'</textarea></label>'+
@@ -515,6 +532,9 @@ function names(a){return a.length?a.map(function(id){return esc(byId(id).name);}
 function renderPanel(){
   var el=$('#pbody'),m='<div class="msg" id="msg">'+esc(msgText)+'</div>';
   $('#tag').textContent=tagText();
+  /* sign-in, loading and the first-person form must stay on screen; otherwise the sheet can be closed */
+  var forced=!sb||!user||!S.people.length,P=$('#panel');
+  P.classList.toggle('open',forced||sheetOpen);P.classList.toggle('can',!forced);
   if(!sb){el.innerHTML='<div class="who">Ще не налаштовано</div><div class="rel">Впиши публічний ключ Supabase у файл config.js.</div>';return;}
   if(!user&&authReady){
     el.innerHTML='<div class="who">Вхід для родини</div><div class="rel">Впиши свою пошту: надішлемо лист із посиланням і кодом для входу.</div>'+
@@ -541,24 +561,35 @@ function renderPanel(){
     '<div class="rel"><span>Батьки: <b>'+names(parentsOf(p.id))+'</b></span><span>Партнер: <b>'+names(partnersOf(p.id))+'</b></span><span>Діти: <b>'+names(childrenOf(p.id))+'</b></span><span>Брати й сестри: <b>'+names(sib)+'</b></span></div>'+
     '<div class="add"><input id="nm" placeholder="Ім\'я" aria-label="Ім\'я"><select id="gd" aria-label="Стать"><option value="">Стать?</option><option value="m">Чоловік</option><option value="f">Жінка</option></select><select id="rl" aria-label="Ким він доводиться">'+OPT+'</select>'+
     '<button type="button" data-act="add">Додати родича</button><button type="button" class="sec" data-act="ren">Змінити ім\'я</button>'+
-    (canDelete(p.id)?'<button type="button" class="sec" data-act="del">Видалити</button>':'')+'</div>'+m;
+    (canDelete(p.id)&&!askDel?'<button type="button" class="sec" data-act="del">Видалити</button>':'')+'</div>'+
+    (canDelete(p.id)&&askDel?'<div class="add"><span class="ask">Точно видалити «'+esc(p.name)+'»?</span><button type="button" data-act="delyes">Так</button><button type="button" class="sec" data-act="delno">Ні</button></div>':'')+m;
 }
 function say(t){msgText=t;var m=$('#msg');if(m)m.textContent=t;}
 
 var drag=null;
 window.addEventListener('pointermove',function(e){
   if(!drag)return;
-  pan.x-=(e.clientX-drag.x)/sc;pan.y-=(e.clientY-drag.y)/sc;drag={x:e.clientX,y:e.clientY};
+  pan.x-=(e.clientX-drag.x)/sc;pan.y-=(e.clientY-drag.y)/sc;drag.x=e.clientX;drag.y=e.clientY;
   curVB=vbFrom=vbTo=vbFor();draw(performance.now());
 });
-window.addEventListener('pointerup',function(){drag=null;});
+/* a short touch on empty background that did not move is a tap: close everything; dragging the tree is not */
+window.addEventListener('pointerup',function(e){
+  var d=drag;drag=null;
+  if(d&&d.bg&&Math.abs(e.clientX-d.x0)<10&&Math.abs(e.clientY-d.y0)<10&&performance.now()-d.t<600)deselect();
+});
+window.addEventListener('pointercancel',function(){drag=null;});
 if(window.ResizeObserver)new ResizeObserver(function(){relayout();}).observe($('#stage'));
 $('#svg').addEventListener('pointerdown',function(e){
   var g=e.target.closest&&e.target.closest('.n');
-  if(!g){drag={x:e.clientX,y:e.clientY};return;}
-  selId=+g.getAttribute('data-id');msgText='';
+  if(!g){drag={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t:performance.now(),bg:!e.target.closest('.e')};return;}
+  selId=+g.getAttribute('data-id');msgText='';sheetOpen=true;askDel=false;
   renderPanel();draw(performance.now());openCard(selId);
 });
+var sheetOpen=true,askDel=false;
+function deselect(){
+  selId=null;askDel=false;msgText='';sheetOpen=false;closeCard();renderPanel();draw(performance.now());
+}
+$('#bX').addEventListener('click',deselect);
 $('#pbody').addEventListener('click',function(e){
   if(e.target.closest('.av')&&selId)return openCard(selId);
   var b=e.target.closest('button');if(!b)return;
@@ -588,9 +619,12 @@ $('#pbody').addEventListener('click',function(e){
     S.people.push({id:id,name:name,g:gv,gen:0});sfxAdd(0);born['n'+id]=now;S.demo=false;selId=id;msgText='';
     relayout();renderPanel();save();return;
   }
-  if(b.getAttribute('data-act')==='del'){
-    var p=byId(selId);if(!p||!canDelete(p.id))return;
-    removePerson(p.id);msgText='';relayout();renderPanel();save();return;
+  var wasAsk=askDel;if(act!=='del')askDel=false;
+  if(act==='del'){askDel=true;msgText='';renderPanel();return;}
+  if(act==='delno'){renderPanel();return;}
+  if(act==='delyes'){
+    var p=byId(selId);if(!wasAsk||!p||!canDelete(p.id))return;
+    removePerson(p.id);msgText='';closeCard();relayout();renderPanel();save();return;
   }
   if(b.getAttribute('data-act')==='ren'){var q=byId(selId);if(!q)return;if(!name)return say('Впиши нове ім\'я.');q.name=name;if(gv)q.g=gv;msgText='Збережено';renderPanel();draw(performance.now());save();return;}
   var rel=b.getAttribute('data-act')==='add'?$('#rl').value:'';
@@ -668,11 +702,15 @@ renderPanel();
 var bS=$('#bSnd');
 function sndLabel(){bS.textContent=snd?'Звук: так':'Звук: ні';bS.setAttribute('aria-pressed',snd);}
 sndLabel();
-bS.addEventListener('click',function(){snd=!snd;try{localStorage.setItem('famtree-snd',snd?'1':'0');}catch(e){}sndLabel();if(!snd)music(false);else sfxAdd(1);});
+bS.addEventListener('click',function(){snd=!snd;try{localStorage.setItem('famtree-snd',snd?'1':'0');}catch(e){}sndLabel();if(!snd)music(false);else{sfxAdd(1);if(entered)music(true,BG);}});
+/* music pauses while the app is in the background and comes back with it */
+document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState==='hidden'){if(AC)music(false);}else if(entered&&snd&&AC)music(true,BG);
+});
 var sp=$('#splash'),entered=0;
 function enterApp(){
   if(entered)return;entered=1;
-  sp.classList.add('out');music(false);
+  sp.classList.add('out');music(snd,BG);
   setTimeout(function(){sp.style.display='none';},950);
   grow();if(fresh)sampleSfx();
 }
