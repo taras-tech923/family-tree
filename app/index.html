@@ -36,9 +36,27 @@ h1{margin:0;font:600 30px/1 var(--display);letter-spacing:.02em}
 .ghost[hidden]{display:none}
 .ghost{background:none;border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer;color:var(--mute)}
 .ghost:hover{color:var(--ink);border-color:var(--mute)}
+#bMenu{display:none}
+/* phone: one slim line (title + status) and a ⋮ button; the same four buttons become a small drop-down menu */
+@media (max-width:799px){
+header{position:relative;z-index:10;flex-wrap:nowrap;padding:8px 8px 8px 16px}
+.ttl{display:flex;align-items:baseline;gap:8px;min-width:0}
+h1{font-size:21px;white-space:nowrap}
+.tag{margin:0;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bMenu{display:block;flex:none;width:40px;height:40px;border:0;border-radius:50%;background:none;color:var(--ink);font-size:22px;line-height:1;cursor:pointer;padding:0}
+#bMenu[aria-expanded="true"]{background:var(--panel)}
+.tools{position:absolute;top:calc(100% - 4px);right:8px;flex-direction:column;flex-wrap:nowrap;gap:2px;min-width:200px;padding:6px;
+  background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px #000a;
+  transform-origin:top right;opacity:0;transform:translateY(-6px) scale(.96);visibility:hidden;
+  transition:opacity .2s ease,transform .2s ease,visibility 0s .2s}
+.tools.open{opacity:1;transform:none;visibility:visible;transition:opacity .2s ease,transform .2s ease,visibility 0s}
+.tools .ghost{border:0;border-radius:9px;text-align:left;padding:11px 12px;color:var(--ink)}
+.tools .ghost:hover{background:#ffffff0d}
+}
 </style>
-<div><h1>Родинне дерево</h1><div class="tag" id="tag"></div></div>
-<div class="tools">
+<div class="ttl"><h1>Родинне дерево</h1><div class="tag" id="tag"></div></div>
+<button id="bMenu" type="button" aria-label="Меню" aria-expanded="false" aria-controls="tools">⋮</button>
+<div class="tools" id="tools">
 <button class="ghost" id="bSnd" type="button" aria-pressed="true">Звук</button>
 <button class="ghost" id="bBak" type="button" hidden>Зберегти копію</button>
 <button class="ghost" id="bRes" type="button" hidden>Відновити</button>
@@ -775,6 +793,16 @@ if(sb){
 if(fresh)selId=3;
 relayout();
 renderPanel();
+/* phone ⋮ menu: opens/closes on ⋮, closes after a menu item or a tap anywhere else.
+   That outside tap only closes the menu: it does not also start a drag or tap on the tree. */
+var bM=$('#bMenu'),TL=$('#tools');
+function menu(on){TL.classList.toggle('open',on);bM.setAttribute('aria-expanded',on);}
+bM.addEventListener('click',function(){menu(!TL.classList.contains('open'));});
+TL.addEventListener('click',function(e){if(e.target.closest('button'))menu(false);});
+window.addEventListener('pointerdown',function(e){
+  if(TL.classList.contains('open')&&!e.target.closest('#tools,#bMenu')){menu(false);e.stopPropagation();}
+},true);
+document.addEventListener('keydown',function(e){if(e.key==='Escape')menu(false);});
 var bS=$('#bSnd');
 function sndLabel(){bS.textContent=snd?'Звук: так':'Звук: ні';bS.setAttribute('aria-pressed',snd);}
 sndLabel();
