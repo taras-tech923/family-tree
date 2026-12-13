@@ -54,7 +54,7 @@ radial-gradient(1px 1px at 8% 18%,#fff9,transparent),radial-gradient(1px 1px at 
 radial-gradient(1.5px 1.5px at 41% 12%,#fff8,transparent),radial-gradient(1px 1px at 63% 80%,#fff6,transparent),
 radial-gradient(1.5px 1.5px at 78% 26%,#fff9,transparent),radial-gradient(1px 1px at 92% 64%,#fff7,transparent),
 radial-gradient(900px 520px at 50% 0%,#18214d 0%,transparent 70%)}
-#svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .e{fill:none;stroke:var(--thread);stroke-width:2;stroke-linecap:round;opacity:.85;filter:drop-shadow(0 0 4px rgba(242,184,102,.6))}
 .n{cursor:pointer}
 .n circle{fill:#161d42;stroke:var(--thread);stroke-width:2;filter:drop-shadow(0 0 8px rgba(242,184,102,.45))}
@@ -361,13 +361,25 @@ function layout(){
 }
 /* viewBox keeps nodes readable on a phone (scale >= .65); bigger trees are dragged with a finger */
 var bd=[0,0,0],pan={x:0,y:0},sc=1;
+/* phone: how many pixels of the tree the open bottom sheet covers (0 on a PC or when it is closed) */
+function cover(){
+  var P=$('#panel');if(!P.classList.contains('open')||getComputedStyle(P).position!=='fixed')return 0;
+  var s=$('#stage').getBoundingClientRect();
+  return Math.max(0,Math.min(s.height-80,s.bottom-(innerHeight-P.offsetHeight)));
+}
 function vbFor(){
-  var st=$('#stage'),W=st.clientWidth||360,H=st.clientHeight||400;
+  var st=$('#stage'),W=st.clientWidth||360,H=st.clientHeight||400,cv=cover();
   var cw=bd[1]-bd[0]+160,ch=bd[2]+200;
   sc=Math.max(.65,Math.min(1,W/cw,H/ch));
-  var vw=W/sc,vh=H/sc,mx=Math.max(0,(cw-vw)/2),my=Math.max(0,(ch-vh)/2);
+  var vw=W/sc,vh=H/sc,mx=Math.max(0,(cw-vw)/2),my=Math.max(0,(ch-vh)/2)+cv/sc;
+  /* with the sheet open, the selected person goes ~40% down the part still visible above it
+     (room above for the lines to the parents, below for the name); otherwise the tree is centred as before */
+  var sel=cv&&selId&&to[selId],up=sel&&parentsOf(selId).length?GY+R+12:R+30;
+  /* zoom out a little (not below .65) so the parents' circles, the person and the name all fit above the sheet */
+  if(sel){sc=Math.max(.65,Math.min(sc,(H-cv)/(up+R+60)));vw=W/sc;vh=H/sc;mx=Math.max(0,(cw-vw)/2);my=Math.max(0,(ch-vh)/2)+cv/sc;}
+  var vis=vh-cv/sc,top=sel?to[selId].y-up-Math.max(0,(vis-up-R-60)/2):bd[2]/2-(cv?vis:vh)/2;
   pan.x=Math.max(-mx,Math.min(mx,pan.x));pan.y=Math.max(-my,Math.min(my,pan.y));
-  return[(bd[0]+bd[1])/2-vw/2+pan.x,bd[2]/2-vh/2+pan.y,vw,vh];
+  return[(bd[0]+bd[1])/2-vw/2+pan.x,top+pan.y,vw,vh];
 }
 
 /* ---------- animation ---------- */
@@ -531,7 +543,14 @@ window.addEventListener('keydown',function(e){if(e.key==='Escape')closeCard();})
 
 /* ---------- panel ---------- */
 function names(a){return a.length?a.map(function(id){return esc(byId(id).name);}).join(', '):'—';}
+/* when the sheet opens, closes or another person is picked, slide the tree (same eased move as relayout) */
+var sheetKey='';
 function renderPanel(){
+  panelHtml();
+  var P=$('#panel'),k=P.classList.contains('open')+':'+selId;
+  if(k!==sheetKey&&getComputedStyle(P).position==='fixed'){sheetKey=k;pan.y=0;if(curVB)relayout();}
+}
+function panelHtml(){
   var el=$('#pbody'),m='<div class="msg" id="msg">'+esc(msgText)+'</div>';
   $('#tag').textContent=tagText();
   /* sign-in, loading and the first-person form must stay on screen; otherwise the sheet can be closed */
