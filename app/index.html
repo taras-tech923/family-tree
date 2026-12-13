@@ -61,6 +61,8 @@ radial-gradient(900px 520px at 50% 0%,#18214d 0%,transparent 70%)}
 .n.sel circle{fill:#2b3070;stroke:var(--star);stroke-width:3.5}
 .ini{fill:var(--star);font:600 24px var(--display);text-anchor:middle;pointer-events:none}
 .nm{fill:var(--ink);font:500 14px var(--body);text-anchor:middle;pointer-events:none}
+/* dark outline drawn under the letters hides the thread passing behind the name and role */
+.nm,.rl{paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
 .sil{fill:#8f97b5}.n.sel .sil{fill:#eae6d8}.rl{fill:var(--thread);font:500 12px var(--body);text-anchor:middle;pointer-events:none}
 .add select{font-size:16px;background:#0d1230;border:1px solid var(--line);border-radius:10px;padding:9px 8px;color:inherit}
 .hint{fill:var(--mute);font:500 20px var(--display);text-anchor:middle}
@@ -440,7 +442,7 @@ function draw(now){
   S.people.forEach(function(p){
     var c=cur[p.id];if(!c)return;
     var s=pop(born['n'+p.id],now);
-    h+='<g class="n'+(p.id===selId?' sel':'')+'" data-id="'+p.id+'" transform="translate('+c.x+','+c.y+') scale('+s+')"><circle r="'+R+'"/><text class="ini" y="8">'+esc(p.name.charAt(0).toUpperCase())+'</text><text class="nm" y="'+(R+22)+'">'+esc(p.name)+'</text>'+(selId?'<text class="rl" y="'+(R+38)+'">'+esc(relLabel(selId,p.id))+'</text>':'')+'</g>';
+    h+='<g class="n'+(p.id===selId?' sel':'')+'" data-id="'+p.id+'" transform="translate('+c.x+','+c.y+') scale('+s+')"><circle r="'+R+'"/><text class="ini" y="8">'+esc(p.name.charAt(0).toUpperCase())+'</text><title>'+esc(p.name)+'</title><text class="nm" y="'+(R+22)+'">'+esc(FD.shortName(p.name))+'</text>'+(selId?'<text class="rl" y="'+(R+38)+'">'+esc(relLabel(selId,p.id))+'</text>':'')+'</g>';
   });
   svg.innerHTML=h;
 }

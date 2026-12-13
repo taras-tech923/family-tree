@@ -78,6 +78,13 @@ test('backup round-trip and prototype import', function () {
   eq(p.people[0].g, ''); eq(p.partners, []); eq(p.pc, [[1, 2]]);
 });
 
+test('short name under a circle keeps the first two words', function () {
+  eq(FD.shortName('Дзумедзей-Макаровська Юлія Тарасівна'), 'Дзумедзей-Макаровська Юлія');
+  eq(FD.shortName('  Макаровський   Тарас Юрійович '), 'Макаровський Тарас');
+  eq(FD.shortName('Іван'), 'Іван');
+  eq(FD.shortName(''), '');
+});
+
 test('bad backup files are rejected with a message', function () {
   ['nope', '{}', JSON.stringify({ people: [{ id: 1 }, { id: 1 }], partners: [], pc: [] })].forEach(function (t) {
     var threw = false; try { FD.parseBackup(t); } catch (e) { threw = !!e.message; }

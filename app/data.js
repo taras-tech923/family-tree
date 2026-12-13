@@ -123,6 +123,11 @@
     return { people: people, partners: pairs(j.partners, true), pc: pairs(j.pc, false) };
   }
 
-  var api = { clone: clone, newId: newId, toRows: toRows, fromRows: fromRows, diff: diff, isEmpty: isEmpty, isLocalPhoto: isLocalPhoto, toBackup: toBackup, parseBackup: parseBackup };
+  /* label under a circle: the first two words ("Прізвище Ім'я" or "Ім'я Прізвище"); the full name stays in the panel and card */
+  function shortName(name) {
+    return String(name || '').trim().split(/\s+/).slice(0, 2).join(' ');
+  }
+
+  var api = { shortName: shortName, clone: clone, newId: newId, toRows: toRows, fromRows: fromRows, diff: diff, isEmpty: isEmpty, isLocalPhoto: isLocalPhoto, toBackup: toBackup, parseBackup: parseBackup };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.FamData = api;
 })(this);
