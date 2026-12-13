@@ -1,8 +1,8 @@
 /* App shell works offline. Strategy: serve from cache at once, refresh the cache in the background
    (so a new deploy shows up on the next open). Supabase API calls are never cached. */
-var V = 'famtree-v4';
+var V = 'famtree-v5';
 var SHELL = ['./', 'index.html', 'config.js', 'data.js', 'manifest.webmanifest',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-icon-512.png', 'icons/apple-touch-icon.png', 'icons/icon.svg', 'favicon.ico',
   'vendor/supabase-2.120.0.js'];
 var EXTERNAL = /^(fonts\.googleapis\.com|fonts\.gstatic\.com)$/;
 
