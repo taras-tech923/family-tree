@@ -128,6 +128,28 @@
     return String(name || '').trim().split(/\s+/).slice(0, 2).join(' ');
   }
 
-  var api = { shortName: shortName, clone: clone, newId: newId, toRows: toRows, fromRows: fromRows, diff: diff, isEmpty: isEmpty, isLocalPhoto: isLocalPhoto, toBackup: toBackup, parseBackup: parseBackup };
+  /* background sky: the stars of one grid cell come from a hash of the cell's coordinates,
+     so the same place always shows the same stars and nothing has to be stored.
+     1-5 stars a cell (3 on average); x,y are 0..1 inside the cell; a few are big and bright. */
+  function hash(x, y, i) {
+    var n = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(i, 1274126177)) | 0;
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+  }
+  function cellStars(cx, cy) {
+    var out = [], k = 1 + Math.floor(hash(cx, cy, 0) * 5);
+    for (var i = 1; i <= k; i++) {
+      var b = hash(cx, cy, i * 7 + 6) < 0.08;
+      out.push({
+        x: hash(cx, cy, i * 7), y: hash(cx, cy, i * 7 + 1),
+        r: b ? 1.4 + hash(cx, cy, i * 7 + 2) * 0.8 : 0.4 + hash(cx, cy, i * 7 + 2) * 0.8,
+        a: b ? 0.85 : 0.25 + hash(cx, cy, i * 7 + 3) * 0.4,
+        sp: 0.4 + hash(cx, cy, i * 7 + 4) * 1.4, ph: hash(cx, cy, i * 7 + 5) * 6.283
+      });
+    }
+    return out;
+  }
+
+  var api = { cellStars: cellStars, shortName: shortName, clone: clone, newId: newId, toRows: toRows, fromRows: fromRows, diff: diff, isEmpty: isEmpty, isLocalPhoto: isLocalPhoto, toBackup: toBackup, parseBackup: parseBackup };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.FamData = api;
 })(this);

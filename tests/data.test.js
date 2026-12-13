@@ -85,6 +85,19 @@ test('short name under a circle keeps the first two words', function () {
   eq(FD.shortName(''), '');
 });
 
+test('the same sky cell always has the same few stars', function () {
+  eq(JSON.stringify(FD.cellStars(3, -7)), JSON.stringify(FD.cellStars(3, -7)));
+  var total = 0, differ = false;
+  for (var x = -10; x < 10; x++) for (var y = -10; y < 10; y++) {
+    var s = FD.cellStars(x, y); total += s.length;
+    eq(s.length >= 1 && s.length <= 5, true, x + ',' + y);
+    s.forEach(function (t) { eq(t.x >= 0 && t.x < 1 && t.y >= 0 && t.y < 1 && t.r > 0 && t.a > 0 && t.a <= 1, true); });
+    if (JSON.stringify(s) !== JSON.stringify(FD.cellStars(x + 1, y))) differ = true;
+  }
+  eq(differ, true);
+  eq(total > 400 * 2 && total < 400 * 4, true, 'average about 3 a cell, got ' + total / 400);
+});
+
 test('bad backup files are rejected with a message', function () {
   ['nope', '{}', JSON.stringify({ people: [{ id: 1 }, { id: 1 }], partners: [], pc: [] })].forEach(function (t) {
     var threw = false; try { FD.parseBackup(t); } catch (e) { threw = !!e.message; }
