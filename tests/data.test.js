@@ -98,6 +98,22 @@ test('the same sky cell always has the same few stars', function () {
   eq(total > 400 * 2 && total < 400 * 4, true, 'average about 3 a cell, got ' + total / 400);
 });
 
+test('layout keeps lines from crossing when an in-law family joins', function () {
+  // 1+2 -> 5; 3+4 -> 6, 7; 5+6 -> 10; 7+8 -> 11, 12; in-laws 9+13 -> 14, 15; 10+14 married.
+  // The old layout put 9+13 at the right edge and crossed 14's line with 11's and 12's.
+  var P = function (id, gen) { return { id: id, name: 'P' + id, g: '', gen: gen }; };
+  var people = [P(10, 2), P(5, 1), P(6, 1), P(1, 0), P(2, 0), P(3, 0), P(4, 0), P(14, 2), P(11, 2), P(12, 2), P(7, 1), P(8, 1), P(9, 1), P(13, 1), P(15, 2)];
+  var partners = [[1, 2], [3, 4], [5, 6], [7, 8], [9, 13], [10, 14]];
+  var pc = [[1, 5], [2, 5], [3, 6], [4, 6], [3, 7], [4, 7], [5, 10], [6, 10], [7, 11], [8, 11], [7, 12], [8, 12], [9, 14], [13, 14], [9, 15], [13, 15]];
+  var L = FD.layout(people, partners, pc, 120, 150);
+  eq(FD.crossings(people, partners, pc, L.pos), 0);
+  partners.forEach(function (e) { eq(Math.abs(L.pos[e[0]].x - L.pos[e[1]].x), 120, 'partners side by side ' + e); });
+  people.forEach(function (a) { people.forEach(function (b) {
+    if (a.id < b.id && L.pos[a.id].y === L.pos[b.id].y) eq(Math.abs(L.pos[a.id].x - L.pos[b.id].x) >= 119, true, 'no overlap ' + a.id + ',' + b.id);
+  }); });
+  eq(JSON.stringify(FD.layout(people, partners, pc, 120, 150)), JSON.stringify(L));
+});
+
 test('bad backup files are rejected with a message', function () {
   ['nope', '{}', JSON.stringify({ people: [{ id: 1 }, { id: 1 }], partners: [], pc: [] })].forEach(function (t) {
     var threw = false; try { FD.parseBackup(t); } catch (e) { threw = !!e.message; }

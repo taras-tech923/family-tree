@@ -150,6 +150,138 @@
     return out;
   }
 
-  var api = { cellStars: cellStars, shortName: shortName, clone: clone, newId: newId, toRows: toRows, fromRows: fromRows, diff: diff, isEmpty: isEmpty, isLocalPhoto: isLocalPhoto, toBackup: toBackup, parseBackup: parseBackup };
+  /* tree layout: one row per generation. Partners in a row form a "unit" and stand side by side.
+     1) order: barycentric sweeps (each unit moves to the average place of its parents, then of its children),
+        keeping the order with the fewest line crossings; inside a couple, the partner whose parents stand
+        further left goes left, so families joined by marriage meet at the couple instead of crossing.
+     2) coordinates: children centred under their parents, then parents over their children, then children again. */
+  function layout(people, partners, pc, GX, GY) {
+    var par = {}, kid = {}, prt = {}, gen = {};
+    people.forEach(function (p) { par[p.id] = []; kid[p.id] = []; prt[p.id] = []; gen[p.id] = p.gen; });
+    pc.forEach(function (e) { if (par[e[1]] && kid[e[0]]) { par[e[1]].push(e[0]); kid[e[0]].push(e[1]); } });
+    partners.forEach(function (e) { if (prt[e[0]] && prt[e[1]]) { prt[e[0]].push(e[1]); prt[e[1]].push(e[0]); } });
+    var gens = Array.from(new Set(people.map(function (p) { return p.gen; }))).sort(function (a, b) { return a - b; });
+    var rows = gens.map(function (g) {
+      var seen = {}, units = [];
+      people.forEach(function (p) {
+        if (p.gen !== g || seen[p.id]) return;
+        var comp = [], st = [p.id];
+        while (st.length) {
+          var x = st.pop();
+          if (seen[x]) continue;
+          seen[x] = 1; comp.push(x);
+          prt[x].forEach(function (y) { if (gen[y] === g && !seen[y]) st.push(y); });
+        }
+        if (comp.length > 2) {   // remarriage chain A-B-C: walk it from an end so partners stay neighbours
+          var inC = function (y) { return comp.indexOf(y) >= 0; }, done = {}, chain = [];
+          var cur = comp.find(function (y) { return prt[y].filter(inC).length <= 1; }) || comp[0];
+          while (cur !== undefined) {
+            chain.push(cur); done[cur] = 1;
+            cur = prt[cur].filter(function (y) { return inC(y) && !done[y]; })[0];
+          }
+          comp.forEach(function (y) { if (!done[y]) chain.push(y); });
+          comp = chain;
+        }
+        units.push(comp);
+      });
+      return units;
+    });
+    var X = {};
+    function place(units) {   // provisional x: slot index
+      var k = 0;
+      units.forEach(function (u) { u.forEach(function (id) { X[id] = k; k += 1; }); k += 0.15; });
+    }
+    function mean(ids) {
+      var xs = ids.filter(function (y) { return X[y] !== undefined; }).map(function (y) { return X[y]; });
+      return xs.length ? xs.reduce(function (a, b) { return a + b; }) / xs.length : null;
+    }
+    function sweep(r, rel) {
+      var units = rows[r];
+      units.forEach(function (u) {
+        var all = [];
+        u.forEach(function (id) { all = all.concat(rel[id]); });
+        var m = mean(all);
+        // no parents in the tree (an in-law family): to the right edge on the way down, as before
+        u.key = m !== null ? m : rel === par ? 1e9 : mean(u);
+        var a = mean(par[u[0]]), b = mean(par[u[u.length - 1]]);   // couple: own parents' side
+        if (a !== null && b !== null && a > b) u.reverse();
+      });
+      units.sort(function (a, b) { return a.key - b.key; });
+      place(units);
+    }
+    function all() { var p = {}; people.forEach(function (q) { p[q.id] = { x: X[q.id], y: gens.indexOf(q.gen) }; }); return p; }
+    function snap() { return rows.map(function (u) { return u.map(function (x) { return x.slice(); }); }); }
+    rows.forEach(place);
+    for (var r = 1; r < rows.length; r++) sweep(r, par);
+    var best = snap(), bestN = crossings(people, partners, pc, all());
+    for (var it = 0; it < 8 && bestN > 0; it++) {
+      if (it % 2) for (r = 1; r < rows.length; r++) sweep(r, par);
+      else for (r = rows.length - 2; r >= 0; r--) sweep(r, kid);
+      var n = crossings(people, partners, pc, all());
+      if (n < bestN) { bestN = n; best = snap(); }
+    }
+    /* then try swapping neighbouring units; equal-cost swaps are allowed so a pair of moves can get
+       past a tie (e.g. an in-law family that has to pass another family), the best order seen is kept */
+    rows = best; rows.forEach(place);
+    var curN = bestN;
+    for (var pass = 0; pass < 6 && bestN > 0; pass++) {
+      for (r = 0; r < rows.length; r++) for (var i = 0; i + 1 < rows[r].length; i++) {
+        var row = rows[r], t = row[i];
+        row[i] = row[i + 1]; row[i + 1] = t; place(row);
+        n = crossings(people, partners, pc, all());
+        if (n <= curN) { curN = n; if (n < bestN) { bestN = n; best = snap(); } }
+        else { row[i + 1] = row[i]; row[i] = t; place(row); }
+      }
+    }
+    rows = best;
+    var pos = {};
+    function coord(r, rel) {
+      var cursor = null;
+      rows[r].forEach(function (u) {
+        var xs = [];
+        u.forEach(function (id) { rel[id].forEach(function (q) { if (pos[q]) xs.push(pos[q].x); }); });
+        var w = (u.length - 1) * GX, want = xs.length ? xs.reduce(function (a, b) { return a + b; }) / xs.length
+          : pos[u[0]] ? (pos[u[0]].x + pos[u[u.length - 1]].x) / 2 : null;
+        var left = want === null ? (cursor === null ? 0 : cursor) : want - w / 2;
+        if (cursor !== null) left = Math.max(left, cursor);
+        u.forEach(function (id, i) { pos[id] = { x: left + i * GX, y: r * GY }; });
+        cursor = left + w + GX * 1.15;
+      });
+    }
+    for (r = 0; r < rows.length; r++) coord(r, par);
+    for (r = rows.length - 2; r >= 0; r--) coord(r, kid);
+    for (r = 1; r < rows.length; r++) coord(r, par);
+    var ids = Object.keys(pos);
+    if (!ids.length) return { pos: pos, bd: [0, 0, 0] };
+    var a = 1e9, b = -1e9, m = 0;
+    ids.forEach(function (id) { a = Math.min(a, pos[id].x); b = Math.max(b, pos[id].x); m = Math.max(m, pos[id].y); });
+    return { pos: pos, bd: [a, b, m] };
+  }
+
+  /* how many times the drawn lines cross: two parent-to-child lines between the same two rows
+     (a line starts in the middle of the two parents, as drawn), plus a partner line passing through someone */
+  function crossings(people, partners, pc, pos) {
+    var par = {}, edges = [], n = 0;
+    pc.forEach(function (e) { (par[e[1]] = par[e[1]] || []).push(e[0]); });
+    people.forEach(function (p) {
+      var ps = (par[p.id] || []).filter(function (q) { return pos[q]; }), c = pos[p.id];
+      if (!ps.length || !c) return;
+      var sx = ps.length >= 2 ? (pos[ps[0]].x + pos[ps[1]].x) / 2 : pos[ps[0]].x;
+      edges.push([sx, pos[ps[0]].y, c.x, c.y]);
+    });
+    for (var i = 0; i < edges.length; i++) for (var j = i + 1; j < edges.length; j++) {
+      var e = edges[i], f = edges[j];
+      if (e[1] === f[1] && e[3] === f[3] && (e[0] - f[0]) * (e[2] - f[2]) < 0) n++;
+    }
+    partners.forEach(function (e) {
+      var A = pos[e[0]], B = pos[e[1]];
+      if (!A || !B || A.y !== B.y) return;
+      var lo = Math.min(A.x, B.x), hi = Math.max(A.x, B.x);
+      people.forEach(function (p) { var P = pos[p.id]; if (P && P.y === A.y && P.x > lo && P.x < hi) n++; });
+    });
+    return n;
+  }
+
+  var api = { layout: layout, crossings: crossings, cellStars: cellStars, shortName: shortName, clone: clone, newId: newId, toRows: toRows, fromRows: fromRows, diff: diff, isEmpty: isEmpty, isLocalPhoto: isLocalPhoto, toBackup: toBackup, parseBackup: parseBackup };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.FamData = api;
 })(this);

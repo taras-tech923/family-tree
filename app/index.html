@@ -71,10 +71,14 @@ h1{font-size:21px;white-space:nowrap}
 #stage{flex:1;min-height:0;position:relative;overflow:hidden;background:radial-gradient(900px 520px at 50% 0%,#18214d 0%,transparent 70%)}
 #sky{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.e{fill:none;stroke:var(--thread);stroke-width:2;stroke-linecap:round;opacity:.85;filter:drop-shadow(0 0 4px rgba(242,184,102,.6))}
+/* glow is a wide faint stroke under each line and a faint ring round each circle: drop-shadow filters
+   were re-blurred on every frame while the tree moved and made the phone stutter */
+.e{fill:none;stroke:var(--thread);stroke-width:2;stroke-linecap:round;opacity:.85}
+.e.g{stroke-width:7;opacity:.16}
 .n{cursor:pointer}
-.n circle{fill:#161d42;stroke:var(--thread);stroke-width:2;filter:drop-shadow(0 0 8px rgba(242,184,102,.45))}
+.n circle{fill:#161d42;stroke:var(--thread);stroke-width:2}
 .n.sel circle{fill:#2b3070;stroke:var(--star);stroke-width:3.5}
+.n circle.h,.n.sel circle.h{fill:none;stroke:rgba(242,184,102,.13);stroke-width:12}
 .ini{fill:var(--star);font:600 24px var(--display);text-anchor:middle;pointer-events:none}
 .nm{fill:var(--ink);font:500 14px var(--body);text-anchor:middle;pointer-events:none}
 /* dark outline drawn under the letters hides the thread passing behind the name and role */
@@ -82,9 +86,14 @@ h1{font-size:21px;white-space:nowrap}
 .sil{fill:#8f97b5}.n.sel .sil{fill:#eae6d8}.rl{fill:var(--thread);font:500 12px var(--body);text-anchor:middle;pointer-events:none}
 .add select{font-size:16px;background:#0d1230;border:1px solid var(--line);border-radius:10px;padding:9px 8px;color:inherit}
 .hint{fill:var(--mute);font:500 20px var(--display);text-anchor:middle}
+/* zoom buttons: bottom right, lifted above the phone's bottom sheet (relayout sets the bottom) */
+#zm{position:absolute;right:12px;bottom:12px;z-index:3;display:flex;flex-direction:column;gap:10px;transition:bottom .3s ease}
+#zm button{width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:#121833e6;color:var(--thread);font:500 28px/1 var(--body);cursor:pointer;padding:0;box-shadow:0 4px 14px #0007}
+#zm button:active{background:var(--line)}
 </style>
 <canvas id="sky" aria-hidden="true"></canvas>
 <svg id="svg" role="img" aria-label="Родинне дерево"></svg>
+<div id="zm"><button type="button" id="zIn" aria-label="Наблизити">+</button><button type="button" id="zOut" aria-label="Віддалити">−</button></div>
 </main>
 
 <section id="panel">
@@ -338,44 +347,8 @@ function relLabel(sid,qid){
   return 'родич';
 }
 
-/* ---------- layout: one row per generation, children under their parents ---------- */
-function layout(){
-  var pos={};
-  var gens=Array.from(new Set(S.people.map(function(p){return p.gen;}))).sort(function(a,b){return a-b;});
-  gens.forEach(function(g,ri){
-    var row=S.people.filter(function(p){return p.gen===g;}),seen=new Set(),units=[];
-    row.forEach(function(p){
-      if(seen.has(p.id))return;
-      var comp=[],st=[p.id];
-      while(st.length){
-        var x=st.pop();
-        if(seen.has(x))continue;
-        seen.add(x);comp.push(x);
-        partnersOf(x).forEach(function(y){var q=byId(y);if(q&&q.gen===g&&!seen.has(y))st.push(y);});
-      }
-      units.push(comp);
-    });
-    units.forEach(function(u){
-      var xs=[];
-      u.forEach(function(id){parentsOf(id).forEach(function(q){if(pos[q])xs.push(pos[q].x);});});
-      u.want=xs.length?xs.reduce(function(a,b){return a+b;})/xs.length:null;
-    });
-    units.sort(function(a,b){return (a.want===null?1e9:a.want)-(b.want===null?1e9:b.want);});
-    var cursor=null;
-    units.forEach(function(u){
-      var w=(u.length-1)*GX;
-      var left=u.want===null?(cursor===null?0:cursor):u.want-w/2;
-      if(cursor!==null)left=Math.max(left,cursor);
-      u.forEach(function(id,i){pos[id]={x:left+i*GX,y:ri*GY};});
-      cursor=left+w+GX*1.15;
-    });
-  });
-  var ids=Object.keys(pos);
-  if(!ids.length)return{pos:pos,bd:[0,0,0]};
-  var a=1e9,b=-1e9,m=0;
-  ids.forEach(function(id){a=Math.min(a,pos[id].x);b=Math.max(b,pos[id].x);m=Math.max(m,pos[id].y);});
-  return{pos:pos,bd:[a,b,m]};
-}
+/* ---------- layout: one row per generation, ordered to keep lines from crossing (data.js) ---------- */
+function layout(){return FD.layout(S.people,S.partners,S.pc,GX,GY);}
 /* viewBox keeps nodes readable on a phone (scale >= .65); bigger trees are dragged with a finger */
 var bd=[0,0,0],pan={x:0,y:0},sc=1;
 /* phone: how many pixels of the tree the open bottom sheet covers (0 on a PC or when it is closed) */
@@ -393,7 +366,10 @@ function vbFor(){
      (room above for the lines to the parents, below for the name); otherwise the tree is centred as before */
   var sel=cv&&selId&&to[selId],up=sel&&parentsOf(selId).length?GY+R+12:R+30;
   /* zoom out a little (not below .65) so the parents' circles, the person and the name all fit above the sheet */
-  if(sel){sc=Math.max(.65,Math.min(sc,(H-cv)/(up+R+60)));vw=W/sc;vh=H/sc;}
+  if(sel)sc=Math.max(.65,Math.min(sc,(H-cv)/(up+R+60)));
+  /* the + / − buttons: from "the whole tree fits" up to 2.5x */
+  if(uz)sc=Math.max(Math.min(sc,W/cw,(H-cv)/ch),Math.min(2.5,uz));
+  vw=W/sc;vh=H/sc;
   var vis=vh-cv/sc,top=sel?to[selId].y-up-Math.max(0,(vis-up-R-60)/2):bd[2]/2-(cv?vis:vh)/2,left=(bd[0]+bd[1])/2-vw/2;
   /* free drag in any direction, but at least ~70 units of the tree stay on screen so it never gets lost */
   var M=70,lx=bd[0]-vw+M-left,hx=bd[1]-M-left,ly=-vis+M-top,hy=bd[2]-M-top;
@@ -420,22 +396,40 @@ function kick(ms){
   until=Math.max(until,performance.now()+ms);
   if(!raf)raf=requestAnimationFrame(frame);
 }
+var dur=MOVE,moving=false,settled=false;
 function relayout(){
   cancelAnimationFrame(coast);coast=0;
   var np=layout(),now=performance.now();
   from={};
   Object.keys(np.pos).forEach(function(id){from[id]=cur[id]?{x:cur[id].x,y:cur[id].y}:{x:np.pos[id].x,y:np.pos[id].y};});
   to=np.pos;
+  moving=Object.keys(to).some(function(id){return from[id].x!==to[id].x||from[id].y!==to[id].y;});settled=false;
   bd=np.bd;vbTo=vbFor();vbFrom=curVB||vbTo;
-  t0=RM?now-MOVE:now;
+  var zb=cover()+12+'px',Z=$('#zm');if(Z.style.bottom!==zb)Z.style.bottom=zb;
+  dur=MOVE;t0=RM?now-MOVE:now;
   kick(MOVE+1200);
 }
+/* + / − buttons: smooth zoom about the middle of what is visible; a tap on a person goes back to automatic */
+var uz=0;
+function zoom(f){
+  if(!curVB)return;
+  var cv=cover(),cx=curVB[0]+curVB[2]/2,cy=curVB[1]+(curVB[3]-cv/sc)/2;
+  uz=sc*f;pan.x=pan.y=0;
+  var b=vbFor();
+  pan.x=cx-(b[0]+b[2]/2);pan.y=cy-(b[1]+(b[3]-cv/sc)/2);
+  vbFrom=curVB;vbTo=vbFor();from=cur;
+  moving=Object.keys(to).some(function(id){return !cur[id]||cur[id].x!==to[id].x||cur[id].y!==to[id].y;});settled=false;
+  dur=300;t0=RM?performance.now()-dur:performance.now();kick(dur+50);
+}
 function frame(now){
-  var k=Math.min(1,(now-t0)/MOVE),e=ease(k);
+  var k=Math.min(1,(now-t0)/dur),e=ease(k),grown=0;
   cur={};
   Object.keys(to).forEach(function(id){var f=from[id]||to[id];cur[id]={x:f.x+(to[id].x-f.x)*e,y:f.y+(to[id].y-f.y)*e};});
   curVB=vbFrom.map(function(v,i){return v+(vbTo[i]-v)*e;});
-  draw(now);
+  for(var b in born)grown=Math.max(grown,born[b]+1100);
+  if((moving&&k<1)||now<grown){draw(now);settled=false;}
+  else if(!settled){draw(now);settled=true;}
+  else setVB();
   raf=now<until?requestAnimationFrame(frame):0;
 }
 function grow(){
@@ -451,6 +445,9 @@ function grow(){
 }
 
 /* ---------- drawing ---------- */
+function line(d,pr){var a=' pathLength="1" stroke-dasharray="1" stroke-dashoffset="'+(1-pr)+'" d="'+d+'"/>';return '<path class="e g"'+a+'<path class="e"'+a;}
+function setVB(){if(curVB)$('#svg').setAttribute('viewBox',curVB.join(' '));}
+/* rebuilds the whole tree: only while people move or appear; dragging and zooming just move the viewBox */
 function draw(now){
   var svg=$('#svg'),h='<defs><clipPath id="cl"><circle r="'+R+'"/></clipPath></defs>';
   if(!curVB)return;
@@ -459,7 +456,7 @@ function draw(now){
   S.partners.forEach(function(e){
     var A=cur[e[0]],B=cur[e[1]];if(!A||!B)return;
     var pr=prog(born['p'+e[0]+'-'+e[1]],now);
-    h+='<path class="e" pathLength="1" stroke-dasharray="1" stroke-dashoffset="'+(1-pr)+'" d="M'+A.x+','+A.y+' L'+B.x+','+B.y+'"/>';
+    h+=line('M'+A.x+','+A.y+' L'+B.x+','+B.y,pr);
   });
   S.people.forEach(function(c){
     var C=cur[c.id];if(!C)return;
@@ -469,12 +466,12 @@ function draw(now){
     if(ps.length>=2){sx=(cur[ps[0]].x+cur[ps[1]].x)/2;sy=(cur[ps[0]].y+cur[ps[1]].y)/2;}
     else{sx=cur[ps[0]].x;sy=cur[ps[0]].y+R;}
     var ey=C.y-R,dy=(ey-sy)*.55,pr=prog(born['c'+c.id],now);
-    h+='<path class="e" pathLength="1" stroke-dasharray="1" stroke-dashoffset="'+(1-pr)+'" d="M'+sx+','+sy+' C'+sx+','+(sy+dy)+' '+C.x+','+(ey-dy)+' '+C.x+','+ey+'"/>';
+    h+=line('M'+sx+','+sy+' C'+sx+','+(sy+dy)+' '+C.x+','+(ey-dy)+' '+C.x+','+ey,pr);
   });
   S.people.forEach(function(p){
     var c=cur[p.id];if(!c)return;
     var s=pop(born['n'+p.id],now);
-    h+='<g class="n'+(p.id===selId?' sel':'')+'" data-id="'+p.id+'" transform="translate('+c.x+','+c.y+') scale('+s+')"><circle r="'+R+'"/><text class="ini" y="8">'+esc(p.name.charAt(0).toUpperCase())+'</text><title>'+esc(p.name)+'</title><text class="nm" y="'+(R+22)+'">'+esc(FD.shortName(p.name))+'</text>'+(selId?'<text class="rl" y="'+(R+38)+'">'+esc(relLabel(selId,p.id))+'</text>':'')+'</g>';
+    h+='<g class="n'+(p.id===selId?' sel':'')+'" data-id="'+p.id+'" transform="translate('+c.x+','+c.y+') scale('+s+')"><circle class="h" r="'+(R+5)+'"/><circle r="'+R+'"/><text class="ini" y="8">'+esc(p.name.charAt(0).toUpperCase())+'</text><title>'+esc(p.name)+'</title><text class="nm" y="'+(R+22)+'">'+esc(FD.shortName(p.name))+'</text>'+(selId?'<text class="rl" y="'+(R+38)+'">'+esc(relLabel(selId,p.id))+'</text>':'')+'</g>';
   });
   svg.innerHTML=h;
 }
@@ -610,7 +607,7 @@ function say(t){msgText=t;var m=$('#msg');if(m)m.textContent=t;}
 /* the tree can be dragged from anywhere, a person included. Only a touch that did not move (a tap)
    opens a person or, on empty background, closes everything; a drag never opens or closes anything. */
 var drag=null,coast=0;
-function panBy(dx,dy){pan.x-=dx/sc;pan.y-=dy/sc;curVB=vbFrom=vbTo=vbFor();draw(performance.now());}
+function panBy(dx,dy){pan.x-=dx/sc;pan.y-=dy/sc;curVB=vbFrom=vbTo=vbFor();setVB();}
 window.addEventListener('pointermove',function(e){
   if(!drag)return;
   var now=performance.now();
@@ -624,7 +621,11 @@ window.addEventListener('pointermove',function(e){
 window.addEventListener('pointerup',function(e){
   var d=drag;drag=null;if(!d)return;
   if(!d.moved){
-    if(d.id){selId=d.id;msgText='';sheetOpen=true;askDel=false;renderPanel();draw(performance.now());openCard(selId);}
+    if(d.id){
+      /* phone: the slide above the sheet replaces any +/- zoom */
+      var z=uz&&getComputedStyle($('#panel')).position==='fixed';if(z)uz=0;
+      selId=d.id;msgText='';sheetOpen=true;askDel=false;renderPanel();if(z)relayout();draw(performance.now());openCard(selId);
+    }
     else if(d.bg&&performance.now()-d.t<600)deselect();
     return;
   }
@@ -638,6 +639,8 @@ window.addEventListener('pointerup',function(e){
   });
 });
 window.addEventListener('pointercancel',function(){drag=null;});
+$('#zIn').addEventListener('click',function(){zoom(1.35);});
+$('#zOut').addEventListener('click',function(){zoom(1/1.35);});
 /* ---------- endless twinkling sky ----------
    stars live on a grid; each cell's stars come from FD.cellStars(cell), so a place always looks the same.
    The sky moves with the tree at 60% speed (depth). Cell size is picked so a screen holds about 200 stars.
