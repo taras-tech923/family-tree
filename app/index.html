@@ -140,7 +140,8 @@ transition:transform .38s cubic-bezier(.2,1.2,.4,1),opacity .25s,visibility 0s .
 #card.on{visibility:visible;opacity:1;transform:none;transition:transform .38s cubic-bezier(.2,1.2,.4,1),opacity .25s,visibility 0s}
 .cd{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:16px;max-height:calc(100vh - 100px);overflow:auto;display:grid;gap:12px;padding:12px;box-shadow:0 18px 50px #000a}
 .cd .who{padding-right:40px}
-.ph{aspect-ratio:1;width:100%;border-radius:12px;background:#161d42;border:1px solid var(--line);overflow:hidden;cursor:pointer}
+.ph{aspect-ratio:1;width:100%;border-radius:12px;background:#161d42;border:1px solid var(--line);overflow:hidden}
+button.ph{display:block;padding:0;cursor:pointer}
 .ph img,.ph svg{width:100%;height:100%;display:block;object-fit:cover}
 .cf{display:grid;gap:10px;align-content:start}
 .cf .who{font-size:22px}
@@ -155,6 +156,17 @@ transition:transform .38s cubic-bezier(.2,1.2,.4,1),opacity .25s,visibility 0s .
 }
 </style>
 <div id="card"></div>
+<style>
+#lb{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;box-sizing:border-box;overflow:hidden;background:#05070fe6;touch-action:none}
+#lb[open]{display:grid;place-items:center;animation:lbin .2s ease}
+#lb::backdrop{background:none}
+/* --r is the photo's width/height: the box hugs the photo, so a tap beside it lands on the background */
+#lb img{width:min(95vw,95vh*var(--r,1));width:min(95vw,95dvh*var(--r,1));height:auto;object-fit:contain;display:block;border-radius:8px;animation:lbzoom .2s ease}
+#lb .x{top:calc(8px + env(safe-area-inset-top));width:48px;height:48px;color:var(--ink)}
+@keyframes lbin{from{opacity:0}}
+@keyframes lbzoom{from{transform:scale(.92)}}
+</style>
+<dialog id="lb" aria-label="Фото"><button class="x" type="button" aria-label="Закрити фото">×</button><img alt=""></dialog>
 <style>
 #splash{position:fixed;inset:0;z-index:20;display:grid;place-items:center;text-align:center;background:radial-gradient(900px 520px at 50% 30%,#1a2358,#0b0f1e 70%);transition:opacity .9s;padding:24px}
 #splash.out{opacity:0;pointer-events:none}
@@ -524,7 +536,7 @@ function renderCard(){
   var p=byId(cardId);if(!p)return;
   var known=p.photo&&(FD.isLocalPhoto(p.photo)?p.photo:URLS[p.photo]&&URLS[p.photo].u);
   if(p.photo&&!known&&sb)photoUrl(p.photo).then(function(u){var im=$('#ph img');if(im&&cardId===p.id)im.src=u;}).catch(function(){});
-  $('#card').innerHTML='<div class="cd" role="dialog" aria-label="'+esc(p.name)+'"><button class="x" type="button" data-c="close" aria-label="Закрити картку">×</button><div><div class="ph" id="ph" title="Змінити фото">'+(p.photo?'<img alt="Фото: '+esc(p.name)+'"'+(known?' src="'+esc(known)+'"':'')+'>':SIL)+'</div></div>'+
+  $('#card').innerHTML='<div class="cd" role="dialog" aria-label="'+esc(p.name)+'"><button class="x" type="button" data-c="close" aria-label="Закрити картку">×</button><div>'+(p.photo?'<button type="button" class="ph" id="ph" aria-label="Відкрити фото"><img alt="Фото: '+esc(p.name)+'"'+(known?' src="'+esc(known)+'"':'')+'></button>':'<div class="ph" id="ph">'+SIL+'</div>')+'</div>'+
     '<div class="cf"><div class="who">'+esc(p.name)+'</div>'+
     '<label>Роки життя<input id="cy" value="'+esc(p.years||'')+'" placeholder="напр. 1938 – 2011"></label>'+
     '<label>Опис<textarea id="cb" rows="6" placeholder="Де жив, ким був, що про нього пам\'ятаєш…">'+esc(p.bio||'')+'</textarea></label>'+
@@ -547,8 +559,20 @@ $('#card').addEventListener('click',function(e){
   var b=e.target.closest('[data-c]'),c=b&&b.getAttribute('data-c');
   if(c==='close')return closeCard();
   if(c==='nophoto'){byId(cardId).photo='';save();renderCard();}
-  if(c==='photo'||e.target.closest('#ph'))$('#fl').click();
+  if(c==='photo')$('#fl').click();
+  if(e.target.closest('button.ph'))openPhoto();
 });
+/* full-screen photo. A modal <dialog> blocks touches to the tree below and closes on Esc by itself;
+   the extra history entry makes Android's Back close the photo instead of leaving the app. */
+var LB=$('#lb');
+function openPhoto(){
+  var im=$('#ph img'),big=$('#lb img');if(LB.open||!im.naturalWidth)return;
+  big.src=im.src;big.alt=im.alt;big.style.setProperty('--r',im.naturalWidth/im.naturalHeight);
+  history.pushState({photo:1},'');LB.showModal();
+}
+LB.addEventListener('click',function(e){if(e.target===LB||e.target.closest('.x'))LB.close();});
+LB.addEventListener('close',function(){if(history.state&&history.state.photo)history.back();});
+window.addEventListener('popstate',function(){if(LB.open)LB.close();});
 $('#card').addEventListener('input',function(e){
   var p=byId(cardId);if(!p)return;
   if(e.target.id==='cy')p.years=e.target.value;
@@ -556,7 +580,7 @@ $('#card').addEventListener('input',function(e){
   save();
 });
 $('#card').addEventListener('change',function(e){if(e.target.id==='fl'&&e.target.files[0])onPhoto(e.target.files[0]);});
-window.addEventListener('keydown',function(e){if(e.key==='Escape')closeCard();});
+window.addEventListener('keydown',function(e){if(e.key==='Escape'&&!LB.open)closeCard();});
 
 /* ---------- panel ---------- */
 function names(a){return a.length?a.map(function(id){return esc(byId(id).name);}).join(', '):'—';}
