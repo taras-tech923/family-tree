@@ -113,6 +113,11 @@ h1{font-size:21px;white-space:nowrap}
 .add input{font-size:16px;flex:1 1 180px;min-width:0;background:#0d1230;border:1px solid var(--line);border-radius:10px;padding:9px 12px}
 .add button{background:var(--thread);color:#1b1405;border:0;border-radius:10px;padding:11px 14px;font-weight:600;cursor:pointer}
 .add button.sec{background:none;color:var(--ink);border:1px solid var(--line)}
+#rl{flex:1 1 120px;min-width:0}
+.via{flex:1 1 100%;display:grid;gap:4px;color:var(--thread);font-size:13px}
+.via:empty{display:none}
+.via select,.rel select{min-width:0;max-width:100%;color:var(--ink)}
+.rel select{font:500 16px var(--body);background:#0d1230;border:1px solid var(--line);border-radius:10px;padding:5px 6px}
 .msg{min-height:1.2em;color:var(--thread);font-size:13px}
 .ask{align-self:center;flex:1 1 100%;color:var(--ink)}
 .x{position:absolute;top:8px;right:8px;z-index:1;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--mute);font-size:24px;line-height:1;cursor:pointer;padding:0}
@@ -233,7 +238,7 @@ function music(on,vol){
   go();padT=setInterval(go,4000);
 }
 function sampleSfx(){S.people.forEach(function(p,i){setTimeout(function(){sfxAdd(p.gen);},350+p.gen*450+i*110);});[500,1300,2100].forEach(function(t){setTimeout(sfxLine,t);});}
-var R=30,GX=120,GY=150,MOVE=700;
+var R=30,GX=120,GY=170,MOVE=700;
 var RM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 var KEY='famtree-proto-v1';
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -334,35 +339,23 @@ var selId=null,msgText='',born={};
 var from={},to={},cur={},vbFrom=null,vbTo=null,curVB=null,t0=0,until=0,raf=0;
 
 function byId(id){return S.people.find(function(p){return p.id===id;});}
-function parentsOf(id){return S.pc.filter(function(e){return e[1]===id;}).map(function(e){return e[0];});}
+function parentsOf(id){return S.pc.filter(function(e){return e[1]===id;}).map(function(e){return e[0];}).sort(function(a,b){return a-b;});}
 function childrenOf(id){return S.pc.filter(function(e){return e[0]===id;}).map(function(e){return e[1];});}
 function partnersOf(id){return S.partners.filter(function(e){return e[0]===id||e[1]===id;}).map(function(e){return e[0]===id?e[1]:e[0];});}
 
-/* ---------- who is who relative to the selected person ---------- */
-function ups(id){var m={},q=[[id,0]];while(q.length){var x=q.shift();if(m[x[0]]!==undefined)continue;m[x[0]]=x[1];parentsOf(x[0]).forEach(function(p){q.push([p,x[1]+1]);});}return m;}
-var DESC=[0,['син','дочка'],['онук','онука'],['правнук','правнучка'],['праправнук','праправнучка']];
-var ANC=[0,['батько','мати'],['дід','баба'],['прадід','прабаба'],['прапрадід','прапрабаба']];
-function relLabel(sid,qid){
-  if(sid===qid)return 'це ти';
-  var g=byId(qid).g,pick=function(w){return Array.isArray(w)?(g==='m'?w[0]:g==='f'?w[1]:w[0]+'/'+w[1]):w;};
-  if(partnersOf(sid).indexOf(qid)>=0)return pick(['чоловік','дружина']);
-  var A=ups(sid),B=ups(qid),best=null;
-  Object.keys(A).forEach(function(k){if(B[k]!==undefined&&(!best||A[k]+B[k]<best[0]+best[1]))best=[A[k],B[k]];});
-  if(!best)return partnersOf(qid).some(function(x){return A[x]!==undefined||ups(x)[sid]!==undefined;})?'через шлюб':'';
-  var u=best[0],d=best[1];
-  if(u===0)return pick(DESC[d]||'нащадок');
-  if(d===0)return pick(ANC[u]||'предок');
-  if(u===1&&d===1)return pick(['брат','сестра']);
-  if(u===2&&d===1)return pick(['дядько','тітка']);
-  if(u===1&&d===2)return pick(['племінник','племінниця']);
-  if(u===2&&d===2)return pick(['двоюрідний брат','двоюрідна сестра']);
-  return 'родич';
-}
+/* who is who relative to the selected person; worked out once, until the tree or the selection changes */
+var rels=null;
+function relLabel(id){if(!rels)rels=FD.relations(S,selId);return rels[id]||'';}
 
 /* ---------- layout: one row per generation, ordered to keep lines from crossing (data.js) ---------- */
-function layout(){return FD.layout(S.people,S.partners,S.pc,GX,GY);}
+var layKey='',layRes=null;
+function layout(){
+  var k=JSON.stringify([S.people.map(function(p){return [p.id,p.gen];}),S.partners,S.pc]);
+  if(k!==layKey){layRes=FD.layout(S.people,S.partners,S.pc,GX,GY);layKey=k;}
+  return layRes;
+}
 /* viewBox keeps nodes readable on a phone (scale >= .65); bigger trees are dragged with a finger */
-var bd=[0,0,0],pan={x:0,y:0},sc=1;
+var bd=[0,0,0],pan={x:0,y:0},sc=1,LOW=76; /* LOW: room for the name and role under a circle */
 /* phone: how many pixels of the tree the open bottom sheet covers (0 on a PC or when it is closed) */
 function cover(){
   var P=$('#panel');if(!P.classList.contains('open')||getComputedStyle(P).position!=='fixed')return 0;
@@ -371,18 +364,18 @@ function cover(){
 }
 function vbFor(){
   var st=$('#stage'),W=st.clientWidth||360,H=st.clientHeight||400,cv=cover();
-  var cw=bd[1]-bd[0]+160,ch=bd[2]+200;
+  var cw=bd[1]-bd[0]+160,ch=bd[2]+230;
   sc=Math.max(.65,Math.min(1,W/cw,H/ch));
   var vw=W/sc,vh=H/sc;
   /* with the sheet open, the selected person goes ~40% down the part still visible above it
      (room above for the lines to the parents, below for the name); otherwise the tree is centred as before */
   var sel=cv&&selId&&to[selId],up=sel&&parentsOf(selId).length?GY+R+12:R+30;
   /* zoom out a little (not below .65) so the parents' circles, the person and the name all fit above the sheet */
-  if(sel)sc=Math.max(.65,Math.min(sc,(H-cv)/(up+R+60)));
+  if(sel)sc=Math.max(.65,Math.min(sc,(H-cv)/(up+R+LOW)));
   /* the + / − buttons: from "the whole tree fits" up to 2.5x */
   if(uz)sc=Math.max(Math.min(sc,W/cw,(H-cv)/ch),Math.min(2.5,uz));
   vw=W/sc;vh=H/sc;
-  var vis=vh-cv/sc,top=sel?to[selId].y-up-Math.max(0,(vis-up-R-60)/2):bd[2]/2-(cv?vis:vh)/2,left=(bd[0]+bd[1])/2-vw/2;
+  var vis=vh-cv/sc,top=sel?to[selId].y-up-Math.max(0,(vis-up-R-LOW)/2):bd[2]/2-(cv?vis:vh)/2,left=(bd[0]+bd[1])/2-vw/2;
   /* free drag in any direction, but at least ~70 units of the tree stay on screen so it never gets lost */
   var M=70,lx=bd[0]-vw+M-left,hx=bd[1]-M-left,ly=-vis+M-top,hy=bd[2]-M-top;
   pan.x=Math.max(Math.min(0,lx),Math.min(Math.max(0,hx),pan.x));pan.y=Math.max(Math.min(0,ly),Math.min(Math.max(0,hy),pan.y));
@@ -410,7 +403,7 @@ function kick(ms){
 }
 var dur=MOVE,moving=false,settled=false;
 function relayout(){
-  cancelAnimationFrame(coast);coast=0;
+  cancelAnimationFrame(coast);coast=0;rels=null;
   var np=layout(),now=performance.now();
   from={};
   Object.keys(np.pos).forEach(function(id){from[id]=cur[id]?{x:cur[id].x,y:cur[id].y}:{x:np.pos[id].x,y:np.pos[id].y};});
@@ -459,6 +452,7 @@ function grow(){
 /* ---------- drawing ---------- */
 function line(d,pr){var a=' pathLength="1" stroke-dasharray="1" stroke-dashoffset="'+(1-pr)+'" d="'+d+'"/>';return '<path class="e g"'+a+'<path class="e"'+a;}
 function setVB(){if(curVB)$('#svg').setAttribute('viewBox',curVB.join(' '));}
+function under(t,cls,max,y,dy){return FD.wrap(t,max).map(function(w,i){return '<text class="'+cls+'" y="'+(y+i*dy)+'">'+esc(w)+'</text>';}).join('');}
 /* rebuilds the whole tree: only while people move or appear; dragging and zooming just move the viewBox */
 function draw(now){
   var svg=$('#svg'),h='<defs><clipPath id="cl"><circle r="'+R+'"/></clipPath></defs>';
@@ -468,14 +462,19 @@ function draw(now){
   S.partners.forEach(function(e){
     var A=cur[e[0]],B=cur[e[1]];if(!A||!B)return;
     var pr=prog(born['p'+e[0]+'-'+e[1]],now);
-    h+=line('M'+A.x+','+A.y+' L'+B.x+','+B.y,pr);
+    /* a third marriage: the partner stands behind another one, so the line goes over that circle */
+    var j=FD.joint(A,B,GX);
+    if(j.far){
+      var I=partnersOf(e[0]).length<partnersOf(e[1]).length?B:A,O=I===A?B:A;j=FD.joint(I,O,GX);
+      var top=I.y-R-34;h+=line('M'+I.x+','+I.y+' C'+I.x+','+top+' '+j.x+','+top+' '+j.x+','+j.y+' L'+O.x+','+O.y,pr);
+    }else h+=line('M'+A.x+','+A.y+' L'+B.x+','+B.y,pr);
   });
   S.people.forEach(function(c){
     var C=cur[c.id];if(!C)return;
     var ps=parentsOf(c.id).filter(function(q){return cur[q];});
     if(!ps.length)return;
     var sx,sy;
-    if(ps.length>=2){sx=(cur[ps[0]].x+cur[ps[1]].x)/2;sy=(cur[ps[0]].y+cur[ps[1]].y)/2;}
+    if(ps.length>=2){var j=FD.joint(cur[ps[0]],cur[ps[1]],GX);sx=j.x;sy=j.y;}
     else{sx=cur[ps[0]].x;sy=cur[ps[0]].y+R;}
     var ey=C.y-R,dy=(ey-sy)*.55,pr=prog(born['c'+c.id],now);
     h+=line('M'+sx+','+sy+' C'+sx+','+(sy+dy)+' '+C.x+','+(ey-dy)+' '+C.x+','+ey,pr);
@@ -483,43 +482,23 @@ function draw(now){
   S.people.forEach(function(p){
     var c=cur[p.id];if(!c)return;
     var s=pop(born['n'+p.id],now);
-    h+='<g class="n'+(p.id===selId?' sel':'')+'" data-id="'+p.id+'" transform="translate('+c.x+','+c.y+') scale('+s+')"><circle class="h" r="'+(R+5)+'"/><circle r="'+R+'"/><text class="ini" y="8">'+esc(p.name.charAt(0).toUpperCase())+'</text><title>'+esc(p.name)+'</title><text class="nm" y="'+(R+22)+'">'+esc(FD.shortName(p.name))+'</text>'+(selId?'<text class="rl" y="'+(R+38)+'">'+esc(relLabel(selId,p.id))+'</text>':'')+'</g>';
+    h+='<g class="n'+(p.id===selId?' sel':'')+'" data-id="'+p.id+'" transform="translate('+c.x+','+c.y+') scale('+s+')"><circle class="h" r="'+(R+5)+'"/><circle r="'+R+'"/><text class="ini" y="8">'+esc(p.name.charAt(0).toUpperCase())+'</text><title>'+esc(p.name)+'</title>'+under(FD.shortName(p.name),'nm',13,R+20,15)+(selId?under(relLabel(p.id),'rl',16,R+20+15*FD.wrap(FD.shortName(p.name),13).length,13):'')+'</g>';
   });
   svg.innerHTML=h;
 }
 
 /* ---------- people ---------- */
-function fp(id){var ps=parentsOf(id);if(ps.length)return ps[0];addPerson('Невідомо','parent',id,'');return lastId;}
-function fc(id){var cs=childrenOf(id);if(cs.length)return cs[0];addPerson('Невідомо','child',id,'');return lastId;}
-function addPerson(name,rel,sid,g){
-  var m=/^anc(\d)$/.exec(rel);
-  if(m){var cur=sid;for(var k=1;k<+m[1];k++)cur=fp(cur);return addPerson(name,'parent',cur,g);}
-  if(rel==='grandchild')return addPerson(name,'child',fc(sid),g);
-  if(rel==='uncle'){var pr=fp(sid);fp(pr);return addPerson(name,'sibling',pr,g);}
-  if(rel==='sibling')fp(sid);
-  var sel=byId(sid);
-  if(rel==='parent'&&parentsOf(sel.id).length>=2)return 'У цієї людини вже є двоє батьків.';
-  var id=nid(),now=performance.now(),p={id:id,name:name,g:g||'',gen:sel.gen};
-  if(rel==='child'){
-    p.gen=sel.gen+1;S.people.push(p);S.pc.push([sel.id,id]);
-    var pt=partnersOf(sel.id);if(pt.length===1)S.pc.push([pt[0],id]);
-    born['c'+id]=now;
-  }else if(rel==='parent'){
-    var ps=parentsOf(sel.id);
-    p.gen=sel.gen-1;S.people.push(p);S.pc.push([id,sel.id]);
-    if(ps.length===1){S.partners.push([ps[0],id]);born['p'+ps[0]+'-'+id]=now;}
-    born['c'+sel.id]=now;
-  }else if(rel==='partner'){
-    S.people.push(p);S.partners.push([sel.id,id]);born['p'+sel.id+'-'+id]=now;
-    childrenOf(sel.id).forEach(function(c){if(parentsOf(c).length===1){S.pc.push([id,c]);born['c'+c]=now;}});
-  }else if(rel==='sibling'){
-    var pp=parentsOf(sel.id);
-    
-    S.people.push(p);pp.forEach(function(q){S.pc.push([q,id]);});born['c'+id]=now;
-  }
-  born['n'+id]=now;
+/* the links are made in data.js; whatever is new pops up on the tree */
+function addPerson(name,rel,sid,g,pick){
+  var was={},now=performance.now();
+  S.people.forEach(function(p){was['n'+p.id]=1;});S.partners.forEach(function(e){was['p'+e[0]+'-'+e[1]]=1;});S.pc.forEach(function(e){was['c'+e[0]+'-'+e[1]]=1;});
+  var r=FD.add(S,{name:name,rel:rel,sid:sid,g:g,pick:pick},nid);
+  if(r.err)return r;
+  S.people.forEach(function(p){if(!was['n'+p.id])born['n'+p.id]=now;});
+  S.partners.forEach(function(e){var k='p'+e[0]+'-'+e[1];if(!was[k])born[k]=now;});
+  S.pc.forEach(function(e){if(!was['c'+e[0]+'-'+e[1]])born['c'+e[1]]=now;});
   S.demo=false;
-  return '';
+  return r;
 }
 function canDelete(id){return childrenOf(id).length===0;}
 function removePerson(id){
@@ -587,9 +566,20 @@ function names(a){return a.length?a.map(function(id){return esc(byId(id).name);}
 /* when the sheet opens, closes or another person is picked, slide the tree (same eased move as relayout) */
 var sheetKey='';
 function renderPanel(){
+  rels=null;
   panelHtml();
   var P=$('#panel'),k=P.classList.contains('open')+':'+selId;
   if(k!==sheetKey&&getComputedStyle(P).position==='fixed'){sheetKey=k;pan.y=0;if(curVB)relayout();}
+}
+/* the one extra question some relatives need (who is the other parent, whose brother…) */
+function viaHtml(rel){
+  var q=FD.choices(S,rel,selId);if(!q||q.opts.length<2)return '';
+  return esc(q.label)+'<select id="vi">'+(q.def?'':'<option value="">Вибери…</option>')+q.opts.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===q.def?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+'</select>';
+}
+/* "Батьки: Олена і [Юрій ▾]": the second parent can be set or corrected when it is missing or there was more than one marriage */
+function parentsHtml(id){
+  var q=FD.secondParent(S,id);if(!q)return '<b>'+names(parentsOf(id))+'</b>';
+  return '<b>'+names([q.base])+'</b> і <select id="p2" aria-label="Другий з батьків">'+q.opts.map(function(o){return '<option value="'+o[0]+'"'+(+o[0]===q.other?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+'</select>';
 }
 function panelHtml(){
   var el=$('#pbody'),m='<div class="msg" id="msg">'+esc(msgText)+'</div>';
@@ -620,13 +610,13 @@ function panelHtml(){
   var sib=Array.from(new Set(parentsOf(p.id).reduce(function(a,q){return a.concat(childrenOf(q));},[]))).filter(function(x){return x!==p.id;});
   var OPT='<option value="child">Дитина</option><option value="grandchild">Онук / онука</option><option value="partner">Партнер</option><option value="parent">Батько / мати</option><option value="anc2">Дід / баба</option><option value="anc3">Прадід / прабаба</option><option value="anc4">Прапрадід / прапрабаба</option><option value="sibling">Брат / сестра</option><option value="uncle">Дядько / тітка</option>';
   el.innerHTML='<div class="top">'+'<svg class="av" viewBox="-32 -32 64 64" role="img" aria-label="Місце для фото"><defs><clipPath id="cl2"><circle r="30"/></clipPath></defs><circle r="30" fill="#161d42" stroke="#f2b866" stroke-width="1.5"/><g clip-path="url(#cl2)"><circle class="sil" cx="0" cy="-8" r="10"/><ellipse class="sil" cx="0" cy="26" rx="21" ry="17"/></g></svg>'+'<div><div class="who">'+esc(p.name)+'</div><div class="sub">'+(p.g==='m'?'чоловік':p.g==='f'?'жінка':'стать не вказано')+'</div></div></div>'+
-    '<div class="rel"><span>Батьки: <b>'+names(parentsOf(p.id))+'</b></span><span>Партнер: <b>'+names(partnersOf(p.id))+'</b></span><span>Діти: <b>'+names(childrenOf(p.id))+'</b></span><span>Брати й сестри: <b>'+names(sib)+'</b></span></div>'+
-    '<div class="add"><input id="nm" placeholder="Ім\'я" aria-label="Ім\'я"><select id="gd" aria-label="Стать"><option value="">Стать?</option><option value="m">Чоловік</option><option value="f">Жінка</option></select><select id="rl" aria-label="Ким він доводиться">'+OPT+'</select>'+
-    '<button type="button" data-act="add">Додати родича</button><button type="button" class="sec" data-act="ren">Змінити ім\'я</button>'+
+    '<div class="rel"><span>Батьки: '+parentsHtml(p.id)+'</span><span>Партнер: <b>'+names(partnersOf(p.id))+'</b></span><span>Діти: <b>'+names(childrenOf(p.id))+'</b></span><span>Брати й сестри: <b>'+names(sib)+'</b></span></div>'+
+    '<div class="add"><input id="nm" placeholder="Ім\'я" aria-label="Ім\'я"><select id="gd" aria-label="Стать"><option value="">Стать?</option><option value="m">Чоловік</option><option value="f">Жінка</option></select><select id="rl" aria-label="Ким він доводиться">'+OPT+'</select><label class="via" id="via">'+viaHtml('child')+'</label>'+
+    '<button type="button" data-act="add">Додати родича</button><button type="button" class="sec" data-act="ren">Змінити ім\'я чи стать</button>'+
     (canDelete(p.id)&&!askDel?'<button type="button" class="sec" data-act="del">Видалити</button>':'')+'</div>'+
     (canDelete(p.id)&&askDel?'<div class="add"><span class="ask">Точно видалити «'+esc(p.name)+'»?</span><button type="button" data-act="delyes">Так</button><button type="button" class="sec" data-act="delno">Ні</button></div>':'')+m;
 }
-function say(t){msgText=t;var m=$('#msg');if(m)m.textContent=t;}
+function say(t){msgText=t;var m=$('#msg');if(m){m.textContent=t;m.scrollIntoView({block:'nearest'});}}
 
 /* the tree can be dragged from anywhere, a person included. Only a touch that did not move (a tap)
    opens a person or, on empty background, closes everything; a drag never opens or closes anything. */
@@ -711,6 +701,13 @@ function deselect(){
   selId=null;askDel=false;msgText='';sheetOpen=false;closeCard();renderPanel();draw(performance.now());
 }
 $('#bX').addEventListener('click',deselect);
+$('#pbody').addEventListener('change',function(e){
+  if(e.target.id==='rl')$('#via').innerHTML=viaHtml(e.target.value);
+  if(e.target.id==='p2'){
+    FD.setSecondParent(S,selId,+e.target.value);born['c'+selId]=performance.now();
+    msgText='Збережено';relayout();renderPanel();save();
+  }
+});
 $('#pbody').addEventListener('click',function(e){
   if(e.target.closest('.av')&&selId)return openCard(selId);
   var b=e.target.closest('button');if(!b)return;
@@ -747,13 +744,13 @@ $('#pbody').addEventListener('click',function(e){
     var p=byId(selId);if(!wasAsk||!p||!canDelete(p.id))return;
     removePerson(p.id);msgText='';closeCard();relayout();renderPanel();save();return;
   }
-  if(b.getAttribute('data-act')==='ren'){var q=byId(selId);if(!q)return;if(!name)return say('Впиши нове ім\'я.');q.name=name;if(gv)q.g=gv;msgText='Збережено';renderPanel();draw(performance.now());save();return;}
+  if(b.getAttribute('data-act')==='ren'){var q=byId(selId);if(!q)return;if(!name&&!gv)return say('Впиши нове ім\'я або вибери стать.');if(name)q.name=name;if(gv)q.g=gv;msgText='Збережено';renderPanel();draw(performance.now());save();return;}
   var rel=b.getAttribute('data-act')==='add'?$('#rl').value:'';
   if(rel){
     if(!name)return say('Спершу впиши ім\'я нової людини.');
-    var r=addPerson(name,rel,selId,gv);
-    if(r)return say(r);
-    msgText='Додано: '+name;sfxAdd(S.people[S.people.length-1].gen);setTimeout(sfxLine,200);relayout();renderPanel();save();
+    var vi=$('#vi'),r=addPerson(name,rel,selId,gv,vi?vi.value:null);
+    if(r.err)return say(r.err);
+    msgText='Додано: '+byId(r.id).name;sfxAdd(byId(r.id).gen);setTimeout(sfxLine,200);relayout();renderPanel();save();
   }
 });
 
